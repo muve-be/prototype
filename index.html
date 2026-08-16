@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — live showcase</title>
+<link rel="stylesheet" href="shared/ui.css">
+<script src="shared/store.js"></script>
+<script>if (window.muveStore) muveStore.reset();</script>  <!-- showcase = a clean pitch on every load -->
+<style>
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .sc-head { flex: 0 0 auto; display: flex; align-items: center; gap: 18px; padding: 14px 24px;
+    background: #fff; border-bottom: 1px solid var(--line); }
+  .sc-logo { font-weight: 800; font-size: 20px; color: var(--brand-ink); display: flex; align-items: center; gap: 9px; }
+  .sc-logo .dot { width: 26px; height: 26px; border-radius: 8px; background: var(--brand); display: grid; place-items: center; color: #fff; font-size: 15px; }
+  .sc-badge { font-size: 11px; font-weight: 800; letter-spacing: .5px; color: var(--muted);
+    background: var(--line-2); padding: 4px 9px; border-radius: 999px; }
+  .sc-cap { color: var(--muted); font-size: 14px; }
+  .sc-cap b { color: var(--ink); }
+  .sc-reset { margin-left: auto; }
+  .demo { flex: 1; min-height: 0; display: flex; }
+  .pane { height: 100%; border: 0; }
+  .pane--pro { flex: 1; min-width: 0; }
+  .pane--client { flex: 0 0 460px; border-left: 1px solid var(--line); background:
+    radial-gradient(1000px 500px at 50% -10%, #EAF6F4 0%, transparent 60%), var(--bg); }
+  .pane-wrap { display: flex; flex-direction: column; height: 100%; }
+  .pane-tag { flex: 0 0 auto; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
+    color: var(--muted); padding: 9px 20px; background: #fff; border-bottom: 1px solid var(--line-2); display: flex; align-items: center; gap: 8px; }
+  .pane-tag .d { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+  <div class="sc-head">
+    <div class="sc-logo"><span class="dot">m</span> müve <span class="sc-badge">DEMO</span></div>
+    <button class="btn-web sc-reset" onclick="resetDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 20v-4h4"/></svg>Reset demo</button>
+  </div>
+  <div class="demo">
+    <div class="pane pane--pro pane-wrap">
+      <div class="pane-tag"><span class="d" style="background:var(--physio)"></span>Physio · web</div>
+      <iframe id="pro" class="pane" style="flex:1" src="pro/index.html"></iframe>
+    </div>
+    <div class="pane--client pane-wrap">
+      <div class="pane-tag"><span class="d" style="background:var(--brand)"></span>Client · phone</div>
+      <iframe id="client" class="pane" style="flex:1" src="client/index.html"></iframe>
+    </div>
+  </div>
+  <script>
+    function resetDemo() {
+      if (window.muveStore) muveStore.reset();
+      document.getElementById('pro').src = 'pro/index.html';
+      document.getElementById('client').src = 'client/index.html';
+    }
+  </script>
+</body>
+</html>

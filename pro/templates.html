@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — templates</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/templates.js"></script>
+<style>
+  .tplgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:16px; }
+  .tplcard { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden;
+    box-shadow:var(--shadow-1); display:flex; flex-direction:column; transition:transform .12s var(--ease), box-shadow .12s var(--ease); }
+  .tplcard:hover { transform:translateY(-2px); box-shadow:var(--shadow-pop); }
+  .tplcard__stripe { height:6px; }
+  .tplcard__in { padding:15px 16px 14px; display:flex; flex-direction:column; flex:1; }
+  .tplcard__region { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; }
+  .tplcard__name { font-size:16px; font-weight:800; letter-spacing:-.2px; margin-top:3px; }
+  .tplcard__phase { font-size:12.5px; color:var(--muted); margin-top:1px; }
+  .tplcard__goal { font-size:13px; color:var(--ink); margin-top:10px; line-height:1.4; }
+  .tplcard__meta { display:flex; gap:7px; flex-wrap:wrap; margin-top:12px; }
+  .tplcard__foot { display:flex; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--line-2); }
+  .tplcard__uses { font-size:12px; color:var(--muted); flex:1; }
+  .tpl-preview { border:0; background:none; color:var(--brand-ink); font-weight:800; font-size:13px; cursor:pointer; font-family:inherit; padding:7px 10px; border-radius:9px; }
+  .tpl-preview:hover { background:var(--brand-soft); }
+  .tpl-use { border:0; background:var(--brand); color:#fff; font-weight:800; font-size:13px; cursor:pointer;
+    font-family:inherit; padding:8px 14px; border-radius:10px; display:inline-flex; align-items:center; gap:6px; }
+  .tpl-use:hover { background:var(--brand-ink); }
+  .tpl-use svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  /* preview modal */
+  .pv-rt { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:12px; }
+  .pv-rt:first-child { margin-top:0; }
+  .pv-rt__head { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; }
+  .pv-rt__sched { font-size:12px; color:var(--muted); font-weight:600; }
+  .pv-ex { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line-2); font-size:13.5px; }
+  .pv-ex:first-of-type { border-top:0; margin-top:4px; }
+  .pv-ex__n { flex:1; font-weight:600; }
+  .pv-ex__d { color:var(--muted); font-size:12.5px; }
+</style>
+</head>
+<body>
+<div class="web">
+  <!-- nav rail -->
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item is-active"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item" onclick="location.href='schedule.html'"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item" onclick="location.href='messages.html'"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<span class="badge">2</span></button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <!-- workspace -->
+  <div class="workspace">
+    <div class="topbar">
+      <div class="topbar__title">Templates</div>
+      <div class="topbar__search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="Search templates…" oninput="search(this.value)"></div>
+      <button class="btn-web" onclick="toast('New template — build a reusable protocol (task 2.5)')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New template</button>
+    </div>
+
+    <div class="content">
+      <p class="sub" style="margin:0 0 14px">Reusable protocols — assign as-is or personalise per client in the builder.</p>
+      <div class="libbar" id="filters"></div>
+      <div class="libcount" id="count"></div>
+      <div class="tplgrid" id="grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- preview modal -->
+<div class="modal" id="pv" hidden>
+  <div class="modal__panel">
+    <div class="modal__head">
+      <span class="modal__title" id="pv-title"></span>
+      <button class="tpl-use" onclick="usePreviewed()">Use this template <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button class="iconbtn" onclick="closePreview()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal__body" id="pv-body"></div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:80;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  const T = window.TEMPLATES;
+  const REGC = { Knee:'#0FA398', Shoulder:'#5A67E8', Ankle:'#F5A524', Back:'#12B886', Hip:'#F58224' };
+  let region = 'All', query = '', previewId = null;
+
+  const regions = ['All', ...Array.from(new Set(T.map(t => t.region)))];
+  function renderFilters(){
+    document.getElementById('filters').innerHTML = `<span class="fgroup-label">Region</span>` + regions.map(r =>
+      `<button class="fchip ${r===region?'is-active':''}" onclick="setRegion('${r}')">${r}</button>`).join('');
+  }
+  function setRegion(r){ region = r; renderFilters(); renderGrid(); }
+  function search(q){ query = q.toLowerCase().trim(); renderGrid(); }
+
+  function tplMeta(t){
+    const ex = t.routines.reduce((a,r)=>a+r.ex.length,0);
+    const home = t.routines.filter(r=>r.loc==='home').length, clin = t.routines.filter(r=>r.loc==='clinic').length;
+    return { ex, home, clin, rt: t.routines.length };
+  }
+  function renderGrid(){
+    const list = T.filter(t => (region==='All'||t.region===region) &&
+      (t.name.toLowerCase().includes(query) || t.goal.toLowerCase().includes(query) || t.region.toLowerCase().includes(query)));
+    document.getElementById('count').textContent = `${list.length} template${list.length!==1?'s':''}`;
+    document.getElementById('grid').innerHTML = list.map(t => {
+      const m = tplMeta(t), c = REGC[t.region] || 'var(--brand)';
+      const loc = m.clin ? `${m.rt} routines · 🏥 ${m.clin} clinic` : `${m.rt} routine${m.rt!==1?'s':''} · 🏠 home`;
+      return `<div class="tplcard">
+        <div class="tplcard__stripe" style="background:${c}"></div>
+        <div class="tplcard__in">
+          <div class="tplcard__region" style="color:${c}">${t.region}</div>
+          <div class="tplcard__name">${t.name}</div>
+          <div class="tplcard__phase">${t.phase}</div>
+          <div class="tplcard__goal">${t.goal}</div>
+          <div class="tplcard__meta">
+            <span class="chip">${m.ex} exercises</span>
+            <span class="chip">${loc}</span>
+          </div>
+          <div class="tplcard__foot">
+            <span class="tplcard__uses">Used ${t.uses}× · ${t.last}</span>
+            <button class="tpl-preview" onclick="openPreview('${t.id}')">Preview</button>
+            <button class="tpl-use" onclick="useTemplate('${t.id}')">Use <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+        </div></div>`;
+    }).join('') || `<div style="padding:40px;text-align:center;color:var(--muted)">No templates match.</div>`;
+  }
+
+  function fmtEx(e){ return `${e.sets} × ${e.val}${e.m==='hold'?'s hold':' reps'} · rest ${e.rest}s`; }
+  function openPreview(id){
+    const t = T.find(x=>x.id===id); if(!t) return; previewId = id;
+    document.getElementById('pv-title').textContent = t.name;
+    document.getElementById('pv-body').innerHTML = t.routines.map(r => `
+      <div class="pv-rt">
+        <div class="pv-rt__head">${r.loc==='clinic'?'🏥':'🏠'} ${r.name}
+          <span class="pv-rt__sched">· ${r.loc==='clinic'?'clinic visit':(r.days.join(' · ')||'no days')}</span></div>
+        ${r.ex.map(e=>`<div class="pv-ex"><span class="pv-ex__n">${e.n}</span><span class="pv-ex__d">${fmtEx(e)}</span></div>`).join('')}
+      </div>`).join('');
+    document.getElementById('pv').hidden = false;
+  }
+  function closePreview(){ document.getElementById('pv').hidden = true; }
+  function usePreviewed(){ if(previewId) useTemplate(previewId); }
+  function useTemplate(id){ location.href = 'builder.html?tpl=' + id; }
+
+  renderFilters(); renderGrid();
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1900); }
+</script>
+</body>
+</html>

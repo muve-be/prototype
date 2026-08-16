@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — schedule</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/store.js"></script>
+<style>
+  .sched-head { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+  .sched-nav { display:flex; align-items:center; gap:4px; }
+  .sched-nav button { width:32px; height:32px; border-radius:9px; border:1px solid var(--line);
+    background:var(--card); cursor:pointer; display:grid; place-items:center; color:var(--ink); }
+  .sched-nav button:hover { background:var(--line-2); }
+  .sched-nav button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .sched-range { font-size:16px; font-weight:800; letter-spacing:-.2px; }
+  .sched-today { font-size:12.5px; font-weight:800; color:var(--brand-ink); background:var(--brand-soft);
+    border:0; padding:7px 12px; border-radius:9px; cursor:pointer; }
+  .cal { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--card); box-shadow:var(--shadow-1); }
+  .cal-head { display:grid; grid-template-columns:58px repeat(7,1fr); border-bottom:1px solid var(--line); }
+  .cal-dh { padding:10px 6px; text-align:center; border-left:1px solid var(--line-2); }
+  .cal-dh:first-child { border-left:0; }
+  .cal-dh__d { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); }
+  .cal-dh__n { font-size:18px; font-weight:800; margin-top:2px; }
+  .cal-dh.is-today .cal-dh__d { color:var(--accent); }
+  .cal-dh.is-today .cal-dh__n { width:30px; height:30px; margin:2px auto 0; border-radius:50%;
+    background:var(--accent); color:#fff; display:grid; place-items:center; }
+  .cal-body { display:grid; grid-template-columns:58px repeat(7,1fr); }
+  .cal-gutter { position:relative; }
+  .cal-gutter span { position:absolute; right:8px; font-size:11px; color:var(--muted); transform:translateY(-50%); }
+  .cal-col { position:relative; border-left:1px solid var(--line-2);
+    background-image:repeating-linear-gradient(var(--line-2) 0 1px, transparent 1px var(--hh)); }
+  .cal-col.is-today { background-color:#FFFBF2; }
+  .appt-block { position:absolute; left:5px; right:5px; border-radius:10px; padding:7px 12px 7px 14px;
+    background:var(--accent-soft); overflow:hidden; cursor:pointer;
+    transition:transform .12s var(--ease), box-shadow .12s var(--ease); }
+  .appt-block::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent); }
+  .appt-block:hover { transform:translateY(-1px); box-shadow:var(--shadow-1); z-index:2; }
+  .appt-block__t { font-size:10.5px; font-weight:800; color:#B4770A; line-height:1.35; }
+  .appt-block__who { font-size:12.5px; font-weight:800; color:#7A5200; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .appt-block__type { font-size:11px; color:#9A7526; line-height:1.35; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .appt-block--free { background:var(--brand-soft); }
+  .appt-block--free::before { background:var(--brand); }
+  .appt-block--free .appt-block__t { color:var(--brand-ink); }
+  .appt-block--free .appt-block__who { color:var(--brand-ink); }
+  .sched-legend { display:flex; gap:16px; margin-top:14px; font-size:12.5px; color:var(--muted); }
+  .sched-legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .cal-col { cursor:copy; }
+  .req-banner { display:flex; align-items:center; gap:12px; background:var(--accent-soft); border:1px solid #F3D48A;
+    border-radius:12px; padding:11px 16px; margin-bottom:14px; color:#8A5A00; font-size:14px; }
+  .req-banner__ic { font-size:18px; }
+  .appt-block--req { box-shadow:inset 0 0 0 2px var(--accent); }
+  .appt-block__reqchip { position:absolute; top:5px; right:6px; background:#fff; border-radius:999px;
+    font-size:9.5px; font-weight:800; color:#8A5A00; padding:1px 6px; box-shadow:var(--shadow-1); }
+  /* booking modal */
+  .bk-form { display:grid; gap:14px; }
+  .bk-field { display:flex; flex-direction:column; gap:6px; }
+  .bk-field > label { font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); }
+  .bk-field select, .bk-field input { font-family:inherit; font-size:14px; padding:10px 12px; border:1.5px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  .bk-field select:focus, .bk-field input:focus { border-color:var(--brand); outline:none; }
+  .bk-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .bk-foot { display:flex; align-items:center; gap:10px; margin-top:4px; }
+  .bk-del { border:0; background:none; color:var(--pain-9); font-weight:800; font-size:13px; cursor:pointer; font-family:inherit; padding:8px 4px; }
+  .bk-del:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+<div class="web">
+  <!-- nav rail -->
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item" onclick="location.href='templates.html'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item is-active"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item" onclick="location.href='messages.html'"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<span class="badge">2</span></button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <!-- workspace -->
+  <div class="workspace">
+    <div class="topbar">
+      <div class="topbar__title">Schedule</div>
+      <div style="flex:1"></div>
+      <button class="btn-web" onclick="openBk()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New appointment</button>
+    </div>
+
+    <div class="content">
+      <div class="sched-head">
+        <div class="sched-nav">
+          <button onclick="toast('Previous week')" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button onclick="toast('Next week')" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="sched-range">8 – 14 August</div>
+        <button class="sched-today" onclick="toast('Jumped to today')">Today</button>
+        <div style="flex:1"></div>
+        <span class="stat-pill stat-pill--warn" id="appt-count"></span>
+      </div>
+
+      <div class="req-banner" id="req-banner" hidden>
+        <span class="req-banner__ic">⟳</span>
+        <span id="req-banner__text" style="flex:1"></span>
+        <button class="btn-web" id="req-banner__act" style="padding:8px 14px">Reschedule now</button>
+      </div>
+
+      <div class="cal">
+        <div class="cal-head" id="cal-head"></div>
+        <div class="cal-body">
+          <div class="cal-gutter" id="cal-gutter"></div>
+          <div class="cal-col" data-day="0"></div><div class="cal-col" data-day="1"></div>
+          <div class="cal-col" data-day="2"></div><div class="cal-col" data-day="3"></div>
+          <div class="cal-col" data-day="4"></div><div class="cal-col" data-day="5"></div>
+          <div class="cal-col" data-day="6"></div>
+        </div>
+      </div>
+
+      <div class="sched-legend">
+        <span><i style="background:var(--accent)"></i>Clinic visit</span>
+        <span><i style="background:var(--brand)"></i>Open / intake slot</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- booking / reschedule modal -->
+<div class="modal" id="bk" hidden>
+  <div class="modal__panel" style="width:min(460px,92vw)">
+    <div class="modal__head">
+      <span class="modal__title" id="bk-title">New appointment</span>
+      <button class="iconbtn" onclick="closeBk()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal__body">
+      <div class="bk-form">
+        <div class="bk-field"><label>Client</label><select id="bk-client" onchange="onClientPick()"></select></div>
+        <div class="bk-field"><label>Type</label><input id="bk-type" placeholder="e.g. Knee rehab · review" spellcheck="false"></div>
+        <div class="bk-grid2">
+          <div class="bk-field"><label>Day</label><select id="bk-day"></select></div>
+          <div class="bk-field"><label>Start</label><select id="bk-start"></select></div>
+        </div>
+        <div class="bk-field"><label>Duration</label><select id="bk-dur">
+          <option value="0.5">30 min</option><option value="0.75">45 min</option><option value="1">60 min</option>
+        </select></div>
+        <div class="bk-foot">
+          <button class="bk-del" id="bk-del" onclick="cancelAppt()" hidden>Cancel appointment</button>
+          <div style="flex:1"></div>
+          <button class="btn-ghost-web" id="bk-open" onclick="location.href='client.html'" hidden style="padding:8px 14px">Open file</button>
+          <button class="btn-web" onclick="saveBk()"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg><span id="bk-save-lbl">Book</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:50;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  let HH = 72;            // px per hour — recomputed to fit the viewport (see layout)
+  let apptReq = null;     // client's pending reschedule/cancel request
+  const H0 = 8, H1 = 18;  // visible hours 08:00 – 18:00
+  const gutter = document.getElementById('cal-gutter');
+
+  const DAYS = [
+    {d:'Mon',n:8},{d:'Tue',n:9,today:true},{d:'Wed',n:10},{d:'Thu',n:11},
+    {d:'Fri',n:12},{d:'Sat',n:13},{d:'Sun',n:14},
+  ];
+  document.getElementById('cal-head').innerHTML =
+    `<div class="cal-dh"></div>` + DAYS.map(d =>
+      `<div class="cal-dh ${d.today?'is-today':''}"><div class="cal-dh__d">${d.d}</div><div class="cal-dh__n">${d.n}</div></div>`).join('');
+  DAYS.forEach((d,i) => { if (d.today) document.querySelector(`.cal-col[data-day="${i}"]`).classList.add('is-today'); });
+
+  // size the grid so the whole week fits the viewport (no page scroll)
+  function layout() {
+    const calBody = document.querySelector('.cal-body');
+    const top = calBody.getBoundingClientRect().top;   // viewport → grid start
+    const hours = H1 - H0;
+    HH = Math.max(52, Math.floor((window.innerHeight - top - 64) / hours));  // 64 ≈ legend + bottom padding
+    const bodyH = HH * hours;
+    document.documentElement.style.setProperty('--hh', HH + 'px');
+    document.querySelectorAll('.cal-col').forEach(c => c.style.height = bodyH + 'px');
+    gutter.style.height = bodyH + 'px';
+    gutter.innerHTML = '';
+    for (let h = H0; h <= H1; h++) gutter.innerHTML += `<span style="top:${(h - H0) * HH}px">${String(h).padStart(2,'0')}:00</span>`;
+    renderAppts();
+  }
+
+  const fmt = t => `${String(Math.floor(t)).padStart(2,'0')}:${String(Math.round((t % 1) * 60)).padStart(2,'0')}`;
+  const ROSTER = [
+    {n:'Gijs De Smet', i:'GD'}, {n:'Tom Peeters', i:'TP'}, {n:'Marie De Wit', i:'MD'},
+    {n:'Emma Sterckx', i:'ES'}, {n:'Noor Kuijpers', i:'NK'}, {n:'Lucas Bogaert', i:'LB'},
+  ];
+  const initials = n => (ROSTER.find(r => r.n === n) || {}).i || '＋';
+  const APPTS = [
+    {day:0, start:9,    dur:0.5,  who:'Lucas Bogaert', type:'Lower-back check',    i:'LB'},
+    {day:0, start:11.5, dur:0.75, who:'Marie De Wit',  type:'Shoulder assessment', i:'MD'},
+    {day:1, start:14.5, dur:0.75, who:'Gijs De Smet',  type:'Knee rehab · review', i:'GD'},
+    {day:1, start:16,   dur:0.5,  who:'Tom Peeters',   type:'ACL post-op',         i:'TP'},
+    {day:2, start:13,   dur:1,    who:'New client',    type:'Intake assessment',   i:'＋', free:true},
+    {day:3, start:10.5, dur:0.5,  who:'Emma Sterckx',  type:'Ankle re-check',      i:'ES'},
+    {day:4, start:11,   dur:0.75, who:'Noor Kuijpers', type:'Hip rehab',           i:'NK'},
+    {day:4, start:15,   dur:0.5,  who:'Tom Peeters',   type:'Progress review',     i:'TP'},
+  ];
+
+  function renderAppts() {
+    document.querySelectorAll('.cal-col').forEach(c => c.querySelectorAll('.appt-block').forEach(b => b.remove()));
+    APPTS.forEach((a, idx) => {
+      const col = document.querySelector(`.cal-col[data-day="${a.day}"]`);
+      if (!col) return;
+      const end = fmt(a.start + a.dur);
+      const bh = a.dur * HH - 4;   // block pixel height → adapt how much text we show
+      const el = document.createElement('div');
+      el.className = 'appt-block' + (a.free ? ' appt-block--free' : '');
+      el.style.top = ((a.start - H0) * HH) + 'px';
+      el.style.height = bh + 'px';
+      const t = `<div class="appt-block__t">${fmt(a.start)}–${end}</div>`;
+      const who = `<div class="appt-block__who">${a.who}</div>`;
+      el.innerHTML = bh < 38
+        ? `<div class="appt-block__who"><span style="color:#B4770A">${fmt(a.start)}</span> ${a.who}</div>`
+        : bh < 52
+          ? t + who
+          : t + who + `<div class="appt-block__type">${a.type}</div>`;
+      if (apptReq && a.who === CLIENT) {
+        el.classList.add('appt-block--req');
+        el.insertAdjacentHTML('beforeend', `<span class="appt-block__reqchip">⟳ ${apptReq.kind === 'cancel' ? 'cancel' : 'reschedule'}</span>`);
+      }
+      el.onclick = (e) => { e.stopPropagation(); openBk(null, idx); };
+      col.appendChild(el);
+    });
+    document.getElementById('appt-count').textContent = `📅 ${APPTS.length} appointments this week`;
+    renderReqBanner();
+  }
+  function renderReqBanner() {
+    const b = document.getElementById('req-banner');
+    if (!apptReq) { b.hidden = true; return; }
+    b.hidden = false;
+    const g = APPTS.find(a => a.who === CLIENT);
+    const when = g ? `${DAYS[g.day].d} ${g.date || DAYS[g.day].n}, ${fmt(g.start)}` : 'their visit';
+    document.getElementById('req-banner__text').innerHTML = apptReq.kind === 'cancel'
+      ? `<b>Gijs De Smet</b> asked to <b>cancel</b> their visit (${when}).`
+      : `<b>Gijs De Smet</b> asked to <b>reschedule</b> their visit (${when}).`;
+    const act = document.getElementById('req-banner__act');
+    act.textContent = apptReq.kind === 'cancel' ? 'Review & cancel' : 'Reschedule now';
+    act.onclick = () => { const idx = APPTS.findIndex(a => a.who === CLIENT); if (idx >= 0) openBk(null, idx); };
+  }
+
+  // click an empty slot → book at that day + time (snapped to 30 min)
+  document.querySelectorAll('.cal-col').forEach((col, i) => {
+    col.addEventListener('click', (e) => {
+      if (e.target !== col) return;
+      let t = H0 + Math.round((e.offsetY / HH) * 2) / 2;
+      t = Math.max(H0, Math.min(H1 - 0.5, t));
+      openBk({ day: i, start: t });
+    });
+  });
+
+  /* ---- booking / reschedule modal ---- */
+  let editIdx = null;
+  function fillSelect(id, opts, val) {
+    document.getElementById(id).innerHTML = opts.map(o =>
+      `<option value="${o.v}" ${o.v == val ? 'selected' : ''}>${o.l}</option>`).join('');
+  }
+  function openBk(prefill, idx) {
+    editIdx = (idx == null) ? null : idx;
+    const a = editIdx != null ? APPTS[editIdx] : null;
+    fillSelect('bk-client', [{v:'New client', l:'＋ New client (intake)'}].concat(ROSTER.map(r => ({v:r.n, l:r.n}))),
+      a ? a.who : (prefill && prefill.who) || 'Gijs De Smet');
+    fillSelect('bk-day', DAYS.map((d,i) => ({v:i, l:`${d.d} ${d.n}`})), a ? a.day : (prefill ? prefill.day : 1));
+    const times = []; for (let t = H0; t <= H1 - 0.5; t += 0.5) times.push({v:t, l:fmt(t)});
+    fillSelect('bk-start', times, a ? a.start : (prefill ? prefill.start : 9));
+    fillSelect('bk-dur', [{v:0.5,l:'30 min'},{v:0.75,l:'45 min'},{v:1,l:'60 min'}], a ? a.dur : 0.5);
+    document.getElementById('bk-type').value = a ? a.type : '';
+    document.getElementById('bk-title').textContent = a ? 'Edit appointment' : 'New appointment';
+    document.getElementById('bk-save-lbl').textContent = a ? 'Save changes' : 'Book';
+    document.getElementById('bk-del').hidden = !a;
+    document.getElementById('bk-open').hidden = !a || a.free;
+    onClientPick();
+    document.getElementById('bk').hidden = false;
+  }
+  function onClientPick() {
+    // default a type suggestion for a fresh booking
+    const t = document.getElementById('bk-type');
+    if (!t.value) t.value = document.getElementById('bk-client').value === 'New client' ? 'Intake assessment' : 'Follow-up';
+  }
+  function closeBk() { document.getElementById('bk').hidden = true; }
+  function saveBk() {
+    const who = document.getElementById('bk-client').value;
+    const rec = {
+      day: +document.getElementById('bk-day').value,
+      start: +document.getElementById('bk-start').value,
+      dur: +document.getElementById('bk-dur').value,
+      who: who,
+      type: document.getElementById('bk-type').value.trim() || (who === 'New client' ? 'Intake assessment' : 'Follow-up'),
+      i: initials(who),
+      free: who === 'New client',
+    };
+    if (editIdx != null) { APPTS[editIdx] = rec; toast(`Rescheduled — ${who} · ${DAYS[rec.day].d} ${fmt(rec.start)}`); }
+    else { APPTS.push(rec); toast(`Booked — ${who} · ${DAYS[rec.day].d} ${fmt(rec.start)}`); }
+    closeBk(); renderAppts(); syncClientAppt();
+  }
+  function cancelAppt() {
+    if (editIdx == null) return;
+    const who = APPTS[editIdx].who;
+    APPTS.splice(editIdx, 1);
+    closeBk(); renderAppts(); toast(`Cancelled — ${who}`); syncClientAppt();
+  }
+
+  // push the client's next appointment to their phone (Today) — live + persisted
+  const CLIENT = 'Gijs De Smet';
+  function syncClientAppt() {
+    const mine = APPTS.filter(a => a.who === CLIENT).sort((a,b) => a.day - b.day || a.start - b.start);
+    const next = mine[0];
+    const appt = next ? { dayName: DAYS[next.day].d, date: DAYS[next.day].n, time: fmt(next.start) } : null;
+    if (window.muveStore) muveStore.setAppointment(CLIENT, appt);   // also clears the pending request
+    if (window.muveBus) muveBus.publish({ type: 'appointment', client: CLIENT, appt: appt });
+    apptReq = null;   // physio acted → request resolved
+    renderAppts();    // re-render now that the request is cleared (banner + chip)
+  }
+
+  // reflect a client's pending reschedule/cancel request (load + live)
+  if (window.muveStore) apptReq = muveStore.client(CLIENT).apptRequest || null;
+  if (window.muveBus) muveBus.subscribe(function (m) {
+    if (m && m.type === 'appt-request' && m.client === CLIENT) {
+      apptReq = m.kind ? { kind: m.kind } : null;
+      renderAppts();
+      if (m.kind) toast(m.kind === 'cancel' ? '⟳ Gijs asked to cancel their visit' : '⟳ Gijs asked to reschedule their visit');
+    }
+  });
+
+  layout();
+  window.addEventListener('resize', layout);
+
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1800); }
+</script>
+</body>
+</html>

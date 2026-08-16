@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — messages</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/store.js"></script>
+<style>
+  .content { padding:0; overflow:hidden; }        /* let the two panes own the height */
+  .msgs { display:flex; height:calc(100vh - 70px); }   /* fill below the 70px topbar */
+  .threads { width:300px; flex:0 0 auto; border-right:1px solid var(--line); overflow-y:auto; background:#fff; }
+  .thread { display:flex; gap:11px; padding:14px 16px; cursor:pointer; border-bottom:1px solid var(--line-2); align-items:center; }
+  .thread:hover { background:var(--line-2); }
+  .thread.is-active { background:var(--brand-soft); }
+  .thread__body { flex:1; min-width:0; }
+  .thread__top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .thread__name { font-weight:800; font-size:14px; }
+  .thread__time { font-size:11px; color:var(--muted); flex:0 0 auto; }
+  .thread__preview { font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .thread__dot { width:9px; height:9px; border-radius:50%; background:var(--brand); flex:0 0 auto; }
+  .convo { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .convo__head { flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:14px 22px; border-bottom:1px solid var(--line); background:#fff; }
+  .convo__name { font-weight:800; font-size:15px; }
+  .convo__sub { font-size:12.5px; color:var(--muted); }
+  .convo__body { flex:1; overflow-y:auto; padding:22px 26px; display:flex; flex-direction:column; }
+  .convo__body .msg { max-width:min(560px, 70%); }
+  /* the shared .composer is absolute-positioned for the phone shell — reset it to sit in the pane */
+  .convo .composer { position:static; left:auto; right:auto; bottom:auto; z-index:auto;
+    flex:0 0 auto; border-top:1px solid var(--line); background:#fff; padding:14px 18px; }
+  .cardlink-quick { margin-left:auto; display:flex; gap:8px; }
+</style>
+</head>
+<body>
+<div class="web">
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item" onclick="location.href='templates.html'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item" onclick="location.href='schedule.html'"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item is-active"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages</button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <div class="workspace">
+    <div class="topbar">
+      <div class="topbar__title">Messages</div>
+    </div>
+
+    <div class="content">
+      <div class="msgs">
+        <!-- thread list -->
+        <div class="threads" id="threads"></div>
+
+        <!-- conversation -->
+        <div class="convo">
+          <div class="convo__head">
+            <div class="avatar">GD</div>
+            <div>
+              <div class="convo__name">Gijs De Smet</div>
+              <div class="convo__sub">Knee rehab · Phase 2</div>
+            </div>
+            <div class="cardlink-quick">
+              <button class="btn-ghost-web" style="padding:8px 12px" onclick="location.href='client.html'">Open file</button>
+              <button class="btn-ghost-web" style="padding:8px 12px" onclick="toast('Video check-in — task 2.12')">＋ Video</button>
+            </div>
+          </div>
+          <div class="convo__body" id="chat-body">
+            <div class="daysep"><span>Monday</span></div>
+            <div class="msg msg--out"><div class="bubble">Hi Gijs! You’re starting Phase 2 this week — I’ve added a single-leg balance drill. Take the first few days easy. 💪</div><div class="msg__time">You · 09:12</div></div>
+            <div class="msg"><div class="bubble">Thanks Sam! Felt good today, knee was a bit stiff at the start though.</div><div class="msg__time">Gijs · 18:40</div></div>
+            <div class="msg msg--out"><div class="bubble">That’s normal early on — the warm-up set helps. Keep it up! 👍</div><div class="msg__time">You · 18:52</div></div>
+            <div class="daysep"><span>Saturday</span></div>
+            <div class="syspill"><span>⚠️ Gijs reported pain 7/10 after a session</span></div>
+            <div class="msg"><div class="bubble">Is my wall-sit depth okay? Felt it in the knee a little.</div><div class="msg__time">Gijs · 19:02</div></div>
+            <div class="msg msg--out"><div class="bubble">Looks good — but come up a touch higher so the knee stays under 90°. If the pain keeps up, we’ll adjust on Tuesday. See you then!</div><div class="msg__time">You · 19:20</div></div>
+          </div>
+          <div class="composer">
+            <button class="composer__btn composer__attach" onclick="toast('Attach — prototype')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <input class="composer__input" id="chat-input" placeholder="Message Gijs…" onkeydown="if(event.key==='Enter')sendMsg()">
+            <button class="composer__btn composer__send" onclick="sendMsg()"><svg viewBox="0 0 24 24"><path d="M6 12l14-7-5 14-3-5-6-2z"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:80;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  const CLIENT = 'Gijs De Smet';
+  const THREADS = [
+    { n:'Gijs De Smet', i:'GD', preview:'Looks good — but come up a touch higher…', time:'19:20', active:true },
+    { n:'Tom Peeters', i:'TP', preview:'Pain 8/10 on wall sits — can we talk?', time:'2h', unread:true },
+    { n:'Emma Sterckx', i:'ES', preview:'Thanks, will do the ankle drills 🙏', time:'3d' },
+    { n:'Noor Kuijpers', i:'NK', preview:'See you Friday!', time:'5h' },
+  ];
+  function renderThreads(){
+    document.getElementById('threads').innerHTML = THREADS.map(t => `
+      <div class="thread ${t.active?'is-active':''}" onclick="${t.active?'':`toast('Open ${t.n.split(' ')[0]}’s thread — prototype')`}">
+        <div class="avatar">${t.i}</div>
+        <div class="thread__body">
+          <div class="thread__top"><span class="thread__name">${t.n}</span><span class="thread__time">${t.time}</span></div>
+          <div class="thread__preview">${t.preview}</div>
+        </div>
+        ${t.unread?'<span class="thread__dot"></span>':''}
+      </div>`).join('');
+  }
+  renderThreads();
+
+  function nowHM(){ const n=new Date(); return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
+  function scrollChat(){ const b=document.getElementById('chat-body'); b.scrollTop=b.scrollHeight; }
+  // render a chat item; m = {from:'pro'|'client'|'system', text, time, kind, pain}
+  function appendChatMsg(m){
+    const b = document.getElementById('chat-body');
+    if (m.kind === 'syspill') {
+      const t = m.pain >= 6 ? `⚠️ Gijs reported pain ${m.pain}/10 after a session` : `✅ Gijs completed a session · pain ${m.pain}/10`;
+      b.insertAdjacentHTML('beforeend', `<div class="syspill"><span>${t}</span></div>`); scrollChat(); return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = m.from === 'pro' ? 'msg msg--out' : 'msg';
+    wrap.innerHTML = `<div class="bubble"></div><div class="msg__time">${m.from==='pro'?'You':'Gijs'} · ${m.time}</div>`;
+    wrap.querySelector('.bubble').textContent = m.text;
+    b.appendChild(wrap); scrollChat();
+  }
+  function sendMsg(){
+    const inp = document.getElementById('chat-input'), text = inp.value.trim();
+    if (!text) return;
+    const m = { from:'pro', text:text, time:nowHM() };
+    appendChatMsg(m); inp.value = '';
+    if (window.muveStore) muveStore.addMessage(CLIENT, m);
+    if (window.muveBus) muveBus.publish(Object.assign({ type:'message', client:CLIENT }, m));
+  }
+  // replay live messages from the store, then subscribe for new client / session messages
+  if (window.muveStore) muveStore.messages(CLIENT).forEach(appendChatMsg);
+  scrollChat();
+  if (window.muveBus) muveBus.subscribe(function (m) {
+    if (m && m.type === 'message' && m.client === CLIENT && m.from !== 'pro') {
+      appendChatMsg(m);
+      toast(m.kind === 'syspill' ? `⚠️ Gijs logged a session · pain ${m.pain}/10` : '💬 New message from Gijs');
+    }
+  });
+
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1800); }
+</script>
+</body>
+</html>

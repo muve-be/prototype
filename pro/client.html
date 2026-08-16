@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — client</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/store.js"></script>
+<style>
+  .sess-row--live { background: var(--brand-soft, #E6F7F5); border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="web">
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item is-active" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item" onclick="location.href='templates.html'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item" onclick="location.href='schedule.html'"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item" onclick="location.href='messages.html'"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<span class="badge">2</span></button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <div class="workspace">
+    <div class="topbar">
+      <button class="iconbtn" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="topbar__title">Client</div>
+      <div style="flex:1"></div>
+      <button class="btn-ghost-web" onclick="location.href='messages.html'">💬 Message</button>
+      <button class="btn-web" onclick="toast('Book appointment — task 2.13')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Book appointment</button>
+    </div>
+
+    <div class="content">
+      <!-- header -->
+      <section class="card">
+        <div class="cd-head">
+          <div class="avatar">GD</div>
+          <div>
+            <div class="cd-name">Gijs De Smet</div>
+            <div class="cd-sub">Knee rehab · Phase 2 · with you · started 2 weeks ago</div>
+          </div>
+          <div class="cd-actions">
+            <span class="stat-pill stat-pill--ok" id="cd-pill" style="align-self:center">✓ On track · 92% adherence</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="cd-grid">
+        <!-- LEFT -->
+        <div>
+          <section class="card">
+            <div class="card__title">Current program <span class="cardlink" onclick="location.href='builder.html'">View / edit →</span></div>
+            <div class="h2">Knee rehab — Phase 2</div>
+            <div class="sub" style="margin:6px 0 12px">Week 3 of 6 · 3 exercises · 2 at home · 1 at clinic</div>
+            <div class="pbar"><div class="pbar__fill" style="width:42%"></div></div>
+            <div class="row gap-8" style="margin-top:14px; flex-wrap:wrap">
+              <span class="chip">🏠 Mon · Wed · Fri · Sat</span>
+              <span class="chip chip--accent">🏥 Tuesdays</span>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:18px">
+            <div class="card__title">Recent sessions <span class="cardlink" onclick="toast('Full progress & trends — task 2.9')">View progress →</span></div>
+            <div id="sessions"></div>
+          </section>
+        </div>
+
+        <!-- RIGHT -->
+        <div>
+          <section class="card warn-card">
+            <div class="card__title">⚠ Pain flag</div>
+            <div id="cd-flag-title" style="font-weight:700; font-size:15px; color:#7A1F22">Pain 7/10 after Saturday’s session</div>
+            <div id="cd-flag-sub" class="sub" style="color:#9A3B3E; margin-top:4px">On “Wall sits” — Gijs noted a sharp twinge on the last set.</div>
+            <div class="row gap-8" style="margin-top:12px">
+              <button class="btn-web" style="background:var(--pain-9);box-shadow:none;padding:8px 14px" onclick="location.href='messages.html'">Reply</button>
+              <button class="btn-ghost-web" style="padding:8px 14px" onclick="location.href='builder.html'">Adjust program</button>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:18px">
+            <div class="card__title">Next appointment <span class="cardlink" onclick="toast('Reschedule — task 2.13')">Reschedule →</span></div>
+            <div class="appt" style="cursor:default">
+              <div class="appt__ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg></div>
+              <div class="appt__body"><div class="appt__when">Tue 9, 14:30</div><div class="appt__what">City Physio, Puurs</div></div>
+              <span class="appt__cd">in 3 days</span>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:18px">
+            <div class="card__title">Messages <span class="cardlink" onclick="location.href='messages.html'">Open →</span></div>
+            <div class="row gap-12" style="cursor:pointer" onclick="location.href='messages.html'">
+              <div class="avatar" style="width:36px;height:36px;font-size:13px;background:linear-gradient(140deg,#14B8A6,#0B7A72)">GD</div>
+              <div style="flex:1;min-width:0">
+                <div class="sub" style="color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sharp twinge on the last wall sit…</div>
+                <div class="muted" style="font-size:12px;margin-top:2px">Gijs · 2h ago · you replied</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:18px">
+            <div class="card__title">Pain trend</div>
+            <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" id="spark"></svg>
+            <div class="row between" style="margin-top:4px"><span class="muted" style="font-size:12px">6 sessions ago</span><span class="muted" style="font-size:12px">latest</span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:50;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  const painColor = v => v >= 6 ? 'var(--pain-9)' : v >= 3 ? 'var(--accent)' : 'var(--pain-0)';
+  const CLIENT = 'Gijs De Smet';
+  // canonical state comes from the shared store (persisted); fall back to seed
+  let SESSIONS, trend, adh, status;
+  function loadState() {
+    const st = window.muveStore ? muveStore.client(CLIENT) : null;
+    SESSIONS = st ? st.sessions.slice() : [
+      {date:'Sat 6', done:'3 / 3 done', pain:7}, {date:'Fri 5', done:'3 / 3 done', pain:2},
+      {date:'Wed 3', done:'3 / 3 done', pain:3}, {date:'Tue 2', done:'2 / 3 done', pain:4},
+      {date:'Mon 1', done:'3 / 3 done', pain:2},
+    ];
+    trend = st ? st.trend.slice() : [2,2,3,4,3,7,2];
+    adh = st ? st.adh : 92;
+    status = st ? st.status : 'ok';
+  }
+  function renderPill() {
+    const pill = document.getElementById('cd-pill');
+    if (status === 'alert') { pill.className = 'stat-pill stat-pill--alert'; pill.textContent = `🚩 Needs attention · ${adh}% adherence`; }
+    else { pill.className = 'stat-pill stat-pill--ok'; pill.textContent = `✓ On track · ${adh}% adherence`; }
+  }
+  function renderFlag() {
+    const st = window.muveStore ? muveStore.client(CLIENT) : null;
+    if (!st || !st.flag) return;
+    document.getElementById('cd-flag-title').textContent = st.flag.title;
+    document.getElementById('cd-flag-sub').textContent = st.flag.sub;
+  }
+
+  function renderSessions() {
+    document.getElementById('sessions').innerHTML = SESSIONS.map((s, i) => `
+      <div class="sess-row${i === 0 && s.live ? ' sess-row--live' : ''}">
+        <span class="date">${s.date}</span>
+        <span class="done">${s.done}</span>
+        <span class="pain-chip" style="background:${painColor(s.pain)}">pain ${s.pain}/10</span>
+      </div>`).join('');
+  }
+  function renderSpark() {
+    const pts = trend.map((v,i) => `${(i/(trend.length-1))*100},${40 - (v/10)*34 - 3}`).join(' ');
+    const last = trend[trend.length-1], lastX = 100, lastY = 40 - (last/10)*34 - 3;
+    const spikeIdx = trend.indexOf(Math.max(...trend));
+    document.getElementById('spark').innerHTML =
+      `<polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` +
+      `<circle cx="${(spikeIdx/(trend.length-1))*100}" cy="${40-(Math.max(...trend)/10)*34-3}" r="3" fill="var(--pain-9)"/>` +
+      `<circle cx="${lastX}" cy="${lastY}" r="3" fill="var(--brand)"/>`;
+  }
+  loadState(); renderSessions(); renderSpark(); renderPill(); renderFlag();
+
+  /* ---- live link 3.2: client logged a session → re-read store + re-render ---- */
+  function onSession(m) {
+    if (m.client !== CLIENT) return;
+    const spike = m.pain >= 6;
+    loadState(); renderSessions(); renderSpark(); renderPill(); renderFlag();
+    const row = document.querySelector('.sess-row--live');
+    if (row && row.animate) row.animate(
+      [{ boxShadow: `0 0 0 0 ${spike ? 'rgba(224,49,49,.5)' : 'rgba(15,163,152,.5)'}` },
+       { boxShadow: `0 0 0 10px ${spike ? 'rgba(224,49,49,0)' : 'rgba(15,163,152,0)'}` }],
+      { duration: 1100, easing: 'ease-out' });
+    toast(spike ? `🚩 New session · pain ${m.pain}/10 logged` : `✓ New session logged · pain ${m.pain}/10`);
+  }
+  if (window.muveBus) muveBus.subscribe(m => { if (m && m.type === 'session') onSession(m); });
+
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1800); }
+</script>
+</body>
+</html>

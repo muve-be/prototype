@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — pro</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/store.js"></script>
+<style>
+  .roster__row--live { background: var(--brand-soft, #E6F7F5); }
+  .roster__row--live.roster__row--alert { background: #FDECEC; }
+  .pain-alert { display:flex; align-items:center; gap:12px; background:#FDECEC; border:1px solid #F3B4B4;
+    border-radius:14px; padding:12px 16px; margin-bottom:18px; color:#8A1F22; font-weight:600; font-size:14px; }
+  .pain-alert__ic { font-size:20px; }
+  .pain-alert__x { border:0; background:none; color:#B4292E; font-size:16px; cursor:pointer; padding:6px 8px; border-radius:8px; font-family:inherit; }
+  .pain-alert__x:hover { background:#F7D3D3; }
+  /* add client (2.2) */
+  .ac-seg { display:flex; gap:6px; background:var(--line-2); border-radius:12px; padding:4px; margin-bottom:18px; }
+  .ac-seg button { flex:1; border:0; background:none; cursor:pointer; font-family:inherit; font-size:13.5px; font-weight:700;
+    color:var(--muted); padding:9px; border-radius:9px; }
+  .ac-seg button.on { background:var(--card); color:var(--ink); box-shadow:var(--shadow-1); }
+  .ac-field { margin-bottom:14px; }
+  .ac-field label { display:block; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); margin-bottom:6px; }
+  .ac-field input { width:100%; border:1.5px solid var(--line); border-radius:10px; padding:11px 13px; font-family:inherit; font-size:14px; }
+  .ac-field input:focus { outline:none; border-color:var(--brand); }
+  .ac-foot { display:flex; gap:10px; margin-top:6px; }
+  .ac-foot--center { justify-content:center; }
+  .ac-sent { background:var(--brand-soft); border:1px solid #BEE7E2; border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:13.5px; color:var(--brand-ink); }
+  .ac-qr { width:150px; height:150px; margin:6px auto 14px; border-radius:14px; background:
+    repeating-conic-gradient(var(--ink) 0% 25%, #fff 0% 50%) 50%/16px 16px; border:6px solid #fff; box-shadow:var(--shadow-1); }
+  .ac-code { text-align:center; font-size:30px; font-weight:800; letter-spacing:6px; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="web">
+  <!-- nav rail -->
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item is-active"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item" onclick="location.href='templates.html'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item" onclick="location.href='schedule.html'"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item" onclick="location.href='messages.html'"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<span class="badge">2</span></button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <!-- workspace -->
+  <div class="workspace">
+    <div class="topbar">
+      <div class="topbar__title">Clients</div>
+      <div class="topbar__search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="Search clients…" oninput="search(this.value)"></div>
+      <button class="btn-web" onclick="openAddClient()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add client</button>
+    </div>
+
+    <div class="content">
+      <!-- live pain-spike alert (3.4) -->
+      <div class="pain-alert" id="pain-alert" hidden>
+        <span class="pain-alert__ic">🚩</span>
+        <span class="pain-alert__txt" id="pain-alert__txt" style="flex:1"></span>
+        <button class="btn-web" style="background:var(--pain-9);box-shadow:none;padding:8px 14px" onclick="location.href='client.html'">Open client</button>
+        <button class="pain-alert__x" onclick="dismissPainAlert()" aria-label="Dismiss">✕</button>
+      </div>
+
+      <!-- triage summary -->
+      <div class="triage" id="triage"></div>
+
+      <!-- roster -->
+      <div class="roster">
+        <div class="roster__head">
+          <div class="rc-name">Client</div>
+          <div class="rc-prog">Recent activity</div>
+          <div class="rc-adh">Adherence</div>
+          <div class="rc-last">Last</div>
+          <div class="rc-appt">Next visit</div>
+          <div class="rc-stat">Status</div>
+        </div>
+        <div id="roster"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- add / connect client (2.2) -->
+<div class="modal" id="add-client" hidden>
+  <div class="modal__panel" style="width:min(480px,92vw)">
+    <div class="modal__head">
+      <span class="modal__title">Add a client</span>
+      <button class="iconbtn" onclick="closeAddClient()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal__body">
+      <div class="ac-seg">
+        <button id="ac-tab-email" class="on" onclick="acTab('email')">✉️ Email invite</button>
+        <button id="ac-tab-code" onclick="acTab('code')">🔗 Share a code</button>
+      </div>
+      <div id="ac-email">
+        <p class="sub" style="margin:0 0 14px">We’ll email an invite with a one-tap link + code. They connect to you in the müve app.</p>
+        <div class="ac-field"><label>Client name</label><input id="ac-name" placeholder="e.g. Gijs De Smet" spellcheck="false"></div>
+        <div class="ac-field"><label>Email address</label><input id="ac-mail" type="email" placeholder="name@email.com"></div>
+        <div id="ac-sent" class="ac-sent" hidden></div>
+        <div class="ac-foot"><button class="btn-web" onclick="sendInvite()"><svg viewBox="0 0 24 24"><path d="M6 12l14-7-5 14-3-5-6-2z"/></svg>Send invite</button></div>
+      </div>
+      <div id="ac-code" hidden>
+        <p class="sub" style="margin:0 0 14px">Share this with your client — they enter it in the müve app to link to you.</p>
+        <div class="ac-qr" id="ac-qr"></div>
+        <div class="ac-code" id="ac-code-val">CITY 7Q2</div>
+        <div class="ac-foot ac-foot--center"><button class="btn-ghost-web" style="padding:10px 16px" onclick="copyCode()">Copy code</button>
+          <button class="btn-ghost-web" style="padding:10px 16px" onclick="newCode()">New code</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+  background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;
+  opacity:0;transition:all .25s var(--ease);z-index:50;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  const CLIENTS = [
+    {n:'Tom Peeters',    i:'TP', prog:'ACL post-op · Phase 3',    recent:'⚠ Pain 8/10 on wall sits', adh:74, last:'Today',  status:'alert', note:'Pain 8/10 flagged', appt:'Today 15:00', apptToday:true},
+    {n:'Marie De Wit',   i:'MD', prog:'Shoulder rehab · Phase 1', recent:'No activity for 4 days',     adh:38, last:'4d ago', status:'warn',  note:'Missed 3 sessions', appt:''},
+    {n:'Emma Sterckx',   i:'ES', prog:'Ankle sprain · Phase 2',   recent:'Logged 2/3 · pain 4/10',     adh:61, last:'3d ago', status:'warn',  note:'Due a check-in', appt:'Thu 11 · 10:30'},
+    {n:'Gijs De Smet',   i:'GD', prog:'Knee rehab · Phase 2',     recent:'Logged 3/3 · pain 2/10',     adh:92, last:'2h ago', status:'ok',    note:'On track', appt:'Tue 9 · 14:30'},
+    {n:'Lucas Bogaert',  i:'LB', prog:'Lower-back · Maintenance', recent:'Logged 3/3 · pain 1/10',     adh:88, last:'1d ago', status:'ok',    note:'On track', appt:'Mon 15 · 09:00'},
+    {n:'Noor Kuijpers',  i:'NK', prog:'Hip replacement · Phase 1',recent:'Logged 4/4 · pain 3/10',     adh:96, last:'5h ago', status:'ok',    note:'On track', appt:'Fri 12 · 11:00'},
+  ];
+  const STAT = { ok:{c:'ok',ic:'✓'}, warn:{c:'warn',ic:'!'}, alert:{c:'alert',ic:'●'} };
+  const adhColor = v => v >= 80 ? 'var(--brand)' : v >= 50 ? 'var(--accent)' : 'var(--pain-9)';
+  const GROUPS = [
+    {key:'alert', label:'Needs attention', ic:'🚩'},
+    {key:'warn',  label:'Falling behind',  ic:'📉'},
+    {key:'ok',    label:'On track',        ic:'✓'},
+  ];
+  const chevron = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  let query = ''; const collapsed = new Set();
+
+  function renderTriage() {
+    const a = CLIENTS.filter(c => c.status === 'alert').length;
+    const w = CLIENTS.filter(c => c.status === 'warn').length;
+    document.getElementById('triage').innerHTML = `
+      <div class="tcard tcard--alert" onclick="jumpTo('alert')"><div class="tcard__ic">🚩</div><div><div class="tcard__n">${a}</div><div class="tcard__l">pain flag${a!==1?'s':''} — review now</div></div></div>
+      <div class="tcard tcard--warn" onclick="jumpTo('warn')"><div class="tcard__ic">📉</div><div><div class="tcard__n">${w}</div><div class="tcard__l">falling behind on adherence</div></div></div>
+      <div class="tcard tcard--ok" onclick="jumpTo('ok')"><div class="tcard__ic">👥</div><div><div class="tcard__n">${CLIENTS.length}</div><div class="tcard__l">active clients</div></div></div>`;
+  }
+  function rowHtml(c) {
+    return `<div class="roster__row roster__row--${c.status}" data-client="${c.i}" onclick="location.href='client.html'">
+      <div class="rc-name"><div class="avatar">${c.i}</div><div>${c.n}<small>${c.prog}</small></div></div>
+      <div class="rc-prog">${c.recent}</div>
+      <div class="rc-adh"><small>${c.adh}%</small><div class="adh"><div class="adh__f" style="width:${c.adh}%;background:${adhColor(c.adh)}"></div></div></div>
+      <div class="rc-last">${c.last}</div>
+      <div class="rc-appt">${c.appt
+        ? `<span class="appt-chip ${c.apptToday ? 'appt-chip--today' : ''}"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>${c.appt}</span>`
+        : `<span class="appt-none" onclick="event.stopPropagation();toast('Book a visit — task 2.13')">＋ Book visit</span>`}</div>
+      <div class="rc-stat"><span class="stat-pill stat-pill--${STAT[c.status].c}">${STAT[c.status].ic} ${c.note}</span></div>
+    </div>`;
+  }
+  function renderRoster() {
+    const html = GROUPS.map(g => {
+      const cs = CLIENTS.filter(c => c.status === g.key && c.n.toLowerCase().includes(query));
+      if (!cs.length) return '';
+      const isC = collapsed.has(g.key);
+      return `<section class="rsection rsection--${g.key} ${isC ? 'collapsed' : ''}" id="sec-${g.key}">
+        <div class="rsection__head" onclick="toggleSec('${g.key}')">
+          <span class="ic">${g.ic}</span> ${g.label} <span class="rsection__count">· ${cs.length}</span>
+          <span class="rsection__chev">${chevron}</span>
+        </div>${cs.map(rowHtml).join('')}</section>`;
+    }).join('');
+    document.getElementById('roster').innerHTML = html || `<div style="padding:40px;text-align:center;color:var(--muted)">No clients match “${query}”.</div>`;
+  }
+  function toggleSec(k) { collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); renderRoster(); }
+  function jumpTo(k) { collapsed.delete(k); renderRoster(); const el = document.getElementById('sec-' + k); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); }
+  function search(q) { query = q.toLowerCase().trim(); renderRoster(); }
+
+  // apply any persisted session state on load (survives navigation / reload)
+  function syncFromStore(c) {
+    if (!c || !window.muveStore) return;
+    const st = muveStore.client(c.n); if (!st) return;
+    c.recent = st.recent; c.last = st.last; c.adh = st.adh; c.status = st.status; c.note = st.note;
+  }
+  CLIENTS.forEach(syncFromStore);
+
+  renderTriage(); renderRoster();
+
+  /* ---- live link 3.4: client flagged a pain spike → live alert banner ---- */
+  function renderPainAlert() {
+    const st = window.muveStore && muveStore.client('Gijs De Smet');
+    const a = st && st.painAlert;
+    const el = document.getElementById('pain-alert');
+    if (!a) { el.hidden = true; return; }
+    el.hidden = false;
+    document.getElementById('pain-alert__txt').innerHTML =
+      `<b>Gijs De Smet</b> flagged <b>pain ${a.pain}/10</b> · ${a.time}${a.note ? ` — “${a.note}”` : ''}`;
+  }
+  function dismissPainAlert() {
+    if (window.muveStore) muveStore.clearPainAlert('Gijs De Smet');
+    document.getElementById('pain-alert').hidden = true;
+  }
+  renderPainAlert();
+  if (window.muveBus) muveBus.subscribe(m => {
+    if (m && m.type === 'painflag') {
+      const c = CLIENTS.find(x => x.n === m.client); if (c) { syncFromStore(c); renderTriage(); renderRoster(); }
+      renderPainAlert();
+      const el = document.getElementById('pain-alert'); if (el.animate) el.animate(
+        [{ boxShadow: '0 0 0 0 rgba(224,49,49,.5)' }, { boxShadow: '0 0 0 14px rgba(224,49,49,0)' }], { duration: 1100, easing: 'ease-out' });
+      toast(`🚩 ${m.client.split(' ')[0]} flagged pain ${m.pain}/10 — needs attention`);
+    }
+  });
+
+  /* ---- live link 3.2: a client logged a session → update their row + triage ---- */
+  function onSession(m) {
+    const c = CLIENTS.find(x => x.n === m.client); if (!c) return;
+    const spike = m.pain >= 6;
+    syncFromStore(c);
+    renderTriage(); renderRoster();
+    const row = document.querySelector(`.roster__row[data-client="${c.i}"]`);
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('roster__row--live');
+      if (row.animate) row.animate(
+        [{ boxShadow: `0 0 0 0 ${spike ? 'rgba(224,49,49,.5)' : 'rgba(15,163,152,.5)'}` },
+         { boxShadow: `0 0 0 12px ${spike ? 'rgba(224,49,49,0)' : 'rgba(15,163,152,0)'}` }],
+        { duration: 1100, easing: 'ease-out' });
+    }
+    toast(spike ? `🚩 ${c.n.split(' ')[0]} logged pain ${m.pain}/10 — moved to Needs attention`
+                : `✓ ${c.n.split(' ')[0]} logged ${m.done} · just now`);
+  }
+  if (window.muveBus) muveBus.subscribe(m => { if (m && m.type === 'session') onSession(m); });
+
+  /* ---- add / connect client (2.2) ---- */
+  function openAddClient() { acTab('email'); document.getElementById('ac-sent').hidden = true;
+    document.getElementById('ac-name').value = ''; document.getElementById('ac-mail').value = '';
+    document.getElementById('add-client').hidden = false; }
+  function closeAddClient() { document.getElementById('add-client').hidden = true; }
+  function acTab(t) {
+    document.getElementById('ac-tab-email').classList.toggle('on', t === 'email');
+    document.getElementById('ac-tab-code').classList.toggle('on', t === 'code');
+    document.getElementById('ac-email').hidden = t !== 'email';
+    document.getElementById('ac-code').hidden = t !== 'code';
+  }
+  function sendInvite() {
+    const mail = document.getElementById('ac-mail').value.trim();
+    const name = document.getElementById('ac-name').value.trim() || 'Your client';
+    if (!/.+@.+\..+/.test(mail)) { toast('Enter a valid email'); return; }
+    const code = document.getElementById('ac-code-val').textContent;
+    const el = document.getElementById('ac-sent');
+    el.innerHTML = `✓ Invite sent to <b>${mail}</b>. ${name} can also connect with code <b>${code}</b>.`;
+    el.hidden = false;
+    toast('Invite sent ✓');
+  }
+  function copyCode() {
+    const code = document.getElementById('ac-code-val').textContent.replace(/\s/g, '');
+    if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+    toast('Code copied — ' + code);
+  }
+  function newCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let c = ''; for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
+    document.getElementById('ac-code-val').textContent = c.slice(0, 4) + ' ' + c.slice(4);
+    toast('New code generated');
+  }
+
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1800); }
+</script>
+</body>
+</html>

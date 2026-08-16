@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — client</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/store.js"></script>
+<style>
+  /* progress (1.7) */
+  .pstats { display: flex; gap: 10px; margin-bottom: 14px; }
+  .pstat { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 12px 8px; text-align: center; box-shadow: var(--shadow-1); }
+  .pstat__ic { font-size: 18px; }
+  .pstat__v { font-size: 17px; font-weight: 800; margin-top: 3px; letter-spacing: -.3px; }
+  .pstat__l { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .pbig { font-size: 30px; font-weight: 800; letter-spacing: -.6px; }
+  .pbars { display: flex; gap: 8px; align-items: flex-end; height: 62px; margin-top: 14px; }
+  .pbar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
+  .pbar-stack { flex: 1; width: 100%; max-width: 30px; display: flex; flex-direction: column;
+    justify-content: flex-end; align-self: center; }
+  .pbar-seg { border-radius: 4px; }
+  .pbar-seg--done { background: linear-gradient(180deg, #16C0B4, var(--brand)); min-height: 3px; }
+  .pbar-seg--miss { background: var(--line-2); border-radius: 4px 4px 0 0; }
+  .pbar-seg--done + .pbar-seg--miss, .pbar-seg--miss + .pbar-seg--done { margin-top: 2px; }
+  .pbar-lb { font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+  /* appointment sheet (1.9) */
+  .sheet { position: absolute; inset: 0; z-index: 60; }
+  .sheet__backdrop { position: absolute; inset: 0; background: rgba(16,21,28,.42); }
+  .sheet__panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card);
+    border-radius: 22px 22px 0 0; padding: 8px 20px 22px; box-shadow: var(--shadow-pop); animation: sheetUp .22s var(--ease); }
+  @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet__grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 8px auto 14px; }
+  .sheet__title { font-weight: 800; font-size: 18px; margin-bottom: 10px; }
+  .apptd__row { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; }
+  .apptd__ic { font-size: 18px; }
+  .apptd__k { font-weight: 700; font-size: 15px; }
+  .apptd__s { color: var(--muted); font-size: 13px; margin-top: 1px; }
+  .sheet__actions { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+  .sheet__actions .btn { justify-content: flex-start; gap: 10px; }
+  .sheet__actions .btn svg { width: 19px; height: 19px; }
+  .sheet__danger { color: var(--pain-9); }
+  .appt__req { background: var(--accent-soft) !important; color: #9A6100 !important; }
+  /* flare-up check-in (3.4) */
+  .flarerow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px 15px; font-family: inherit;
+    box-shadow: var(--shadow-1); }
+  .flarerow:hover { border-color: var(--accent); }
+  .flarerow__ic { font-size: 22px; flex: 0 0 auto; }
+  .flarerow__txt { flex: 1; font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .flarerow__txt b { color: var(--ink); font-size: 14.5px; }
+  .flarerow__chev { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+  /* onboarding (1.0) */
+  .ob { position: absolute; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; }
+  .ob__bar { display: flex; gap: 6px; padding: 16px 20px 2px; }
+  .ob__dot { flex: 1; height: 4px; border-radius: 2px; background: var(--line-2); transition: background .2s; }
+  .ob__dot.on { background: var(--brand); }
+  .ob__body { flex: 1; display: flex; flex-direction: column; padding: 22px 22px 24px; overflow-y: auto; }
+  .ob__spacer { flex: 1; min-height: 12px; }
+  .ob-ic { font-size: 44px; }
+  .ob-logo { font-weight: 800; font-size: 26px; color: var(--brand-ink); display: flex; align-items: center; gap: 10px; letter-spacing: -.3px; }
+  .ob-logo .dot { width: 34px; height: 34px; border-radius: 10px; background: var(--brand); display: grid; place-items: center; color: #fff; font-size: 19px; }
+  .ob-title { font-size: 25px; font-weight: 800; letter-spacing: -.5px; margin-top: 16px; }
+  .ob-sub { color: var(--muted); font-size: 15px; line-height: 1.5; margin-top: 8px; }
+  .ob-input { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 15px 16px; font-family: inherit;
+    font-size: 20px; font-weight: 800; letter-spacing: 3px; text-align: center; text-transform: uppercase; margin-top: 20px; color: var(--ink); }
+  .ob-input:focus { outline: none; border-color: var(--brand); }
+  .ob-or { text-align: center; color: var(--muted); font-size: 13px; margin: 14px 0; }
+  .ob-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 18px; box-shadow: var(--shadow-1); }
+  .ob-card--physio { display: flex; align-items: center; gap: 12px; border-color: #C9CEF6; background: var(--physio-soft); }
+  .ob-check { width: 76px; height: 76px; border-radius: 50%; background: var(--brand); display: grid; place-items: center; margin: 0 auto; }
+  .ob-check svg { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="phone__notch"></div>
+
+    <!-- status bar -->
+    <div class="statusbar">
+      <span>9:41</span>
+      <span class="statusbar__icons">
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+        <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.1 0 4 .8 5.5 2.1l1.2-1.3A10 10 0 0 0 8.5.5 10 10 0 0 0 1.8 3.1L3 4.4A8 8 0 0 1 8.5 2.3Z"/><path d="M8.5 5.6c1.2 0 2.3.45 3.15 1.2l1.2-1.3a6.4 6.4 0 0 0-8.7 0l1.2 1.3A4.7 4.7 0 0 1 8.5 5.6Z"/><circle cx="8.5" cy="9.7" r="1.8"/></svg>
+        <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="1" y="1" width="21" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="3" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="1.6" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
+      </span>
+    </div>
+
+    <!-- ================= TODAY ================= -->
+    <main class="screen" data-screen="today">
+      <div class="row between" style="margin:8px 0 18px">
+        <div>
+          <div class="h1">Morning, Gijs 👋</div>
+          <div class="sub" style="margin-top:3px">Knee rehab · Phase 2 · with Sam</div>
+        </div>
+        <div class="avatar">G</div>
+      </div>
+
+      <section class="card" style="padding:20px">
+        <div class="row between">
+          <span class="h-eyebrow">Today’s session</span>
+          <span class="chip chip--brand">At home</span>
+        </div>
+        <div class="row gap-12" style="margin:14px 0 2px; align-items:flex-start">
+          <div class="ring" style="--p:0"><span class="ring__label">0/3</span></div>
+          <div style="flex:1">
+            <div class="h2">Knee rehab — Phase 2</div>
+            <div class="sub" style="margin-top:4px">3 exercises · about 8 minutes</div>
+            <div class="row gap-8" style="margin-top:10px; flex-wrap:wrap">
+              <span class="chip">Quads</span><span class="chip">Balance</span><span class="chip">Mobility</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn--brand" style="margin-top:16px" onclick="startSession()">
+          Start today’s session
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </section>
+
+      <button class="flarerow mt-12" onclick="openFlareSheet()">
+        <span class="flarerow__ic">🩹</span>
+        <span class="flarerow__txt"><b>Not feeling great today?</b><br>Quick check-in — a bad day is still a logged day.</span>
+        <svg class="flarerow__chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <section class="card mt-12">
+        <div class="row between" style="margin-bottom:14px">
+          <span class="h3">This week</span>
+          <span class="chip chip--accent">🔥 5-day streak</span>
+        </div>
+        <div class="week">
+          <div class="week__day" onclick="goDay(1)"><span class="week__dot week__dot--done">✓</span>M</div>
+          <div class="week__day" onclick="goDay(2)"><span class="week__dot week__dot--done">✓</span>T</div>
+          <div class="week__day" onclick="goDay(3)"><span class="week__dot week__dot--done">✓</span>W</div>
+          <div class="week__day" onclick="goDay(4)"><span class="week__dot week__dot--rest">·</span>T</div>
+          <div class="week__day" onclick="goDay(5)"><span class="week__dot week__dot--done">✓</span>F</div>
+          <div class="week__day is-today" onclick="goDay(6)"><span class="week__dot week__dot--today">6</span>S</div>
+          <div class="week__day" onclick="goDay(7)"><span class="week__dot week__dot--rest">·</span>S</div>
+        </div>
+        <div class="sub center" style="margin-top:14px">4 of 5 sessions done — you’re ahead of plan 🎯</div>
+      </section>
+
+      <section class="appt mt-12" onclick="openApptSheet()">
+        <div class="appt__ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg></div>
+        <div class="appt__body">
+          <div class="appt__when">Physio visit · Tue 9, 14:30</div>
+          <div class="appt__what">with Sam · City Physio, Puurs</div>
+        </div>
+        <span class="appt__cd">in 3 days</span>
+      </section>
+
+      <section class="card mt-12" onclick="go('messages')">
+        <div class="row gap-12">
+          <div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6); width:40px; height:40px; font-size:14px">S</div>
+          <div style="flex:1; min-width:0">
+            <div class="row between"><span class="h3">Sam · your physio</span><span class="muted" style="font-size:12px">2h</span></div>
+            <div class="sub" style="margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Great progress! Let’s add a balance drill this week…</div>
+          </div>
+        </div>
+      </section>
+      <div class="sub center" style="margin-top:22px; opacity:.6">müve · prototype</div>
+    </main>
+
+    <!-- ================= PROGRAM ================= -->
+    <main class="screen" data-screen="program" hidden>
+      <div style="margin:8px 0 6px">
+        <div class="h-eyebrow">Your program</div>
+        <div class="h1" style="margin-top:2px">Knee rehab — Phase 2</div>
+      </div>
+
+      <section class="card" style="padding:16px 18px">
+        <div class="row between" style="margin-bottom:9px">
+          <span class="h3">Phase 2 · Week 3 of 6</span>
+          <span class="chip chip--brand">on track</span>
+        </div>
+        <div class="pbar"><div class="pbar__fill" style="width:42%"></div></div>
+        <div class="sub" style="margin-top:10px">Goal: return to running · guided by Sam</div>
+      </section>
+
+      <section class="appt" style="margin-top:12px" onclick="openApptSheet()">
+        <div class="appt__ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg></div>
+        <div class="appt__body">
+          <div class="appt__when">Physio visit · Tue 9, 14:30</div>
+          <div class="appt__what">with Sam · City Physio, Puurs</div>
+        </div>
+        <span class="appt__cd">in 3 days</span>
+      </section>
+
+      <!-- date strip -->
+      <div class="section-label">Schedule<span class="line"></span></div>
+      <div class="datestrip" id="datestrip"></div>
+      <div class="legend">
+        <span><svg viewBox="0 0 24 24" stroke="var(--brand)"><path d="M4 11l8-6 8 6"/><path d="M6 10.5V18h12v-7.5"/></svg>Home session</span>
+        <span><svg viewBox="0 0 24 24" stroke="var(--accent)"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 9v6M9 12h6"/></svg>Clinic visit</span>
+      </div>
+
+      <!-- selected day's session (rendered) -->
+      <div id="day-body"></div>
+      <div style="height:86px"></div>
+      <div class="cta-dock" id="cta-dock"></div>
+    </main>
+
+    <!-- ================= EXERCISE DETAIL ================= -->
+    <main class="screen" data-screen="exercise" hidden>
+      <div class="navbar">
+        <button class="iconbtn" onclick="go('program')"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="navbar__title" id="ex-title">Exercise</span>
+        <button class="iconbtn" onclick="toast('More — history & notes (task 1.7)')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg></button>
+      </div>
+      <div id="ex-body"></div>
+      <div style="height:86px"></div>
+      <div class="cta-dock" id="ex-cta"></div>
+    </main>
+
+    <!-- ================= MESSAGES ================= -->
+    <main class="screen chat" data-screen="messages" hidden>
+      <div class="chat__head">
+        <div class="avatar">S</div>
+        <div style="flex:1">
+          <div class="chat__name">Sam</div>
+          <div class="chat__status">Your physio · City Physio</div>
+        </div>
+        <button class="iconbtn" onclick="toast('Video call — task 2.12')"><svg viewBox="0 0 24 24"><path d="M15 10l5-3v10l-5-3M4 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></button>
+      </div>
+
+      <div id="chat-body">
+        <div class="daysep"><span>Monday</span></div>
+
+        <div class="msg"><div class="bubble">Hi Gijs! You’re starting Phase 2 this week — I’ve added a single-leg balance drill. Take the first few days easy. 💪</div><div class="msg__time">Sam · 09:12</div></div>
+
+        <div class="msg">
+          <div class="vidcard" onclick="toast('Play video check-in — prototype')">
+            <div class="vidcard__thumb"><span class="vidcard__label">Weekly check-in</span><div class="vidcard__play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><span class="vidcard__dur">2:14</span></div>
+            <div class="vidcard__cap">A quick walk through your week and what to focus on 👇</div>
+          </div>
+          <div class="msg__time">Sam · 09:13</div>
+        </div>
+
+        <div class="msg msg--out"><div class="bubble">Thanks Sam! Felt good today, knee was a bit stiff at the start though.</div><div class="msg__time">You · 18:40</div></div>
+        <div class="msg"><div class="bubble">That’s normal early on — the warm-up set helps. Keep it up! 👍</div><div class="msg__time">Sam · 18:52</div></div>
+
+        <div class="daysep"><span>Saturday</span></div>
+        <div class="syspill"><span>⚠️ You reported pain 7/10 after today’s session</span></div>
+
+        <div class="msg msg--out">
+          <div class="vidcard" onclick="toast('Play your form video — prototype')">
+            <div class="vidcard__thumb vidcard__thumb--me"><span class="vidcard__label" style="color:var(--brand-ink)">Form check</span><div class="vidcard__play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><span class="vidcard__dur">0:12</span></div>
+            <div class="vidcard__cap">Is my wall-sit depth okay? Felt it in the knee a little.</div>
+          </div>
+          <div class="msg__time">You · 19:02</div>
+        </div>
+        <div class="msg"><div class="bubble">Looks good — but come up a touch higher so the knee stays under 90°. If the pain keeps up, we’ll adjust on Tuesday. See you then!</div><div class="msg__time">Sam · 19:20</div></div>
+      </div>
+
+      <div class="composer">
+        <button class="composer__btn composer__attach" onclick="toast('Attach photo / video — prototype')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <input class="composer__input" id="chat-input" placeholder="Message Sam…" onkeydown="if(event.key==='Enter')sendMsg()">
+        <button class="composer__btn composer__send" onclick="sendMsg()"><svg viewBox="0 0 24 24"><path d="M6 12l14-7-5 14-3-5-6-2z"/></svg></button>
+      </div>
+    </main>
+
+    <!-- ================= SESSION PLAYER ================= -->
+    <div class="sess" data-screen="session" hidden>
+      <div class="sess__bar">
+        <button class="iconbtn" onclick="exitSession()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="sess__seg" id="sess-seg"></div>
+        <span class="sess__count" id="sess-count">1 / 3</span>
+      </div>
+      <div class="sess__main" id="sess-main"></div>
+      <div class="keypad" id="sess-keypad"></div>
+    </div>
+
+    <!-- ============ Progress (1.7) ============ -->
+    <main class="screen" data-screen="progress" hidden>
+      <div class="row between" style="margin:8px 0 16px">
+        <div><div class="h1">Your progress</div><div class="sub" style="margin-top:3px">Knee rehab · Phase 2</div></div>
+        <div class="avatar">G</div>
+      </div>
+      <div class="segmented" id="prog-range" style="margin-bottom:16px">
+        <button class="segmented__opt" data-r="7d" onclick="setRange('7d')">7 days</button>
+        <button class="segmented__opt is-active" data-r="4w" onclick="setRange('4w')">4 weeks</button>
+        <button class="segmented__opt" data-r="3m" onclick="setRange('3m')">3 months</button>
+      </div>
+      <div id="progress-body"></div>
+    </main>
+
+    <!-- ============ other tabs (placeholder) ============ -->
+    <main class="screen" data-screen="placeholder" hidden>
+      <div class="placeholder">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--line)" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M12 8v8"/></svg>
+        <div><b id="ph-title">Progress</b><br>Coming next in the task log</div>
+      </div>
+    </main>
+
+    <!-- tab bar -->
+    <nav class="tabbar">
+      <button class="tab is-active" data-tab="today" data-target="today">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>Today
+      </button>
+      <button class="tab" data-tab="Program" data-target="program">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Program
+      </button>
+      <button class="tab" data-tab="Progress" data-target="progress">
+        <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 16l3.5-4 3 2.5L20 8"/></svg>Progress
+      </button>
+      <button class="tab" data-tab="Messages" data-target="messages">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages
+      </button>
+      <button class="tab" data-tab="Profile" data-target="placeholder">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>Profile
+      </button>
+    </nav>
+
+    <!-- first-run onboarding (1.0) -->
+    <div id="onboard" class="ob" hidden>
+      <div class="ob__bar" id="ob-bar"></div>
+      <div class="ob__body" id="ob-body"></div>
+    </div>
+
+    <!-- flare-up / pain check-in sheet (3.4 / 1.1b) -->
+    <div id="flare-sheet" class="sheet" hidden>
+      <div class="sheet__backdrop" onclick="closeFlareSheet()"></div>
+      <div class="sheet__panel">
+        <div class="sheet__grab"></div>
+        <div class="sheet__title">How’s your knee today?</div>
+        <div class="sub" style="margin:-4px 0 6px">No session needed — just let Sam know how you’re doing.</div>
+        <div class="rate__val" id="flareVal" style="margin-top:14px">3<span style="font-size:22px;color:var(--muted)">/10</span></div>
+        <div class="rate__lbl" id="flareLbl">Mild</div>
+        <input type="range" class="rate__range" id="flareRange" min="0" max="10" value="3">
+        <div class="rate__ends"><span>😌 No pain</span><span>Severe 😣</span></div>
+        <div class="caution" id="flareCaution" hidden style="margin:14px 0 2px"><div class="caution__ic">!</div><div><div class="caution__label">Sam will be notified</div><div class="caution__text">A physio will see this flare-up right away.</div></div></div>
+        <textarea class="notearea" id="flareNote" placeholder="What’s going on? (optional)" style="margin-top:14px"></textarea>
+        <button class="btn btn--brand" style="margin-top:14px" onclick="sendFlare()">Tell Sam</button>
+        <button class="btn btn--ghost" style="margin-top:9px" onclick="closeFlareSheet()">Not now</button>
+      </div>
+    </div>
+
+    <!-- appointment detail bottom-sheet (1.9) -->
+    <div id="appt-sheet" class="sheet" hidden>
+      <div class="sheet__backdrop" onclick="closeApptSheet()"></div>
+      <div class="sheet__panel">
+        <div class="sheet__grab"></div>
+        <div class="sheet__title">Physio visit</div>
+        <div class="apptd__row"><span class="apptd__ic">📅</span><div><div class="apptd__k" id="apptd-when">Tue 9, 14:30</div><div class="apptd__s">with Sam Janssen</div></div></div>
+        <div class="apptd__row"><span class="apptd__ic">📍</span><div><div class="apptd__k">City Physio, Puurs</div><div class="apptd__s">Mechelsestraat 12 · 2 km away</div></div></div>
+        <div class="caution" id="apptd-req" hidden style="margin:12px 0 2px"><div class="caution__ic">⟳</div><div><div class="caution__label">Request pending</div><div class="caution__text" id="apptd-req-text"></div></div></div>
+        <div class="sheet__actions">
+          <button class="btn btn--ghost" onclick="toast('Added to your calendar — prototype')"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3M12 12v4M10 14h4"/></svg> Add to calendar</button>
+          <button class="btn btn--ghost" onclick="toast('Opening directions — prototype')"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg> Get directions</button>
+          <button class="btn btn--ghost" id="apptd-resched" onclick="requestAppt('reschedule')"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 20v-4h4"/></svg> Request reschedule</button>
+          <button class="btn btn--ghost sheet__danger" id="apptd-cancel" onclick="requestAppt('cancel')"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg> Request cancellation</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" style="position:absolute;left:50%;bottom:104px;transform:translate(-50%,20px);
+      background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;
+      font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:50;pointer-events:none;
+      box-shadow:var(--shadow-pop)"></div>
+  </div>
+</div>
+
+<script>
+  /* ---------- tab / screen nav ---------- */
+  const screens = document.querySelectorAll('[data-screen]');
+  function show(target) { screens.forEach(s => s.hidden = s.dataset.screen !== target); }
+  function go(target) {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('is-active', x.dataset.target === target));
+    show(target);
+    const cur = document.querySelector('.screen:not([hidden])'); if (cur) cur.scrollTop = 0;
+    if (target === 'messages') scrollChat();
+    if (target === 'progress') renderProgress();
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('is-active'));
+    t.classList.add('is-active'); show(t.dataset.target);
+    if (t.dataset.target === 'placeholder') document.getElementById('ph-title').textContent = t.dataset.tab;
+    if (t.dataset.target === 'messages') scrollChat();
+    if (t.dataset.target === 'progress') renderProgress();
+  }));
+
+  /* ---------- progress (1.7) ---------- */
+  const PROG = {
+    '7d': { label: 'this week', streak: 6, pain: [4,3,4,3,2,3,2], done: 5, total: 6,
+      bars: [['M',1,1],['T',1,1],['W',1,1],['T',0,1],['F',1,1],['S',1,1],['S',0,0]],
+      ex: { wall:[35,35,40,40,42,45], slr:[13,13,14,14,15,15], bal:[25,25,28,28,30,30] } },
+    '4w': { label: 'this month', streak: 6, pain: [5,4,4,3,4,3,2], done: 18, total: 22,
+      bars: [['W1',6,6],['W2',5,6],['W3',4,5],['W4',3,5]],
+      ex: { wall:[25,28,32,38,42,45], slr:[10,11,12,13,14,15], bal:[15,18,22,25,28,30] } },
+    '3m': { label: '12 weeks', streak: 6, pain: [7,6,6,5,5,4,4,3,2], done: 52, total: 66,
+      bars: [['Jun',16,22],['Jul',18,22],['Aug',18,22]],
+      ex: { wall:[15,20,26,34,40,45], slr:[8,9,11,12,14,15], bal:[10,15,20,25,28,30] } },
+  };
+  const EXMETA = {
+    wall: { name: 'Wall sits', unit: 's', word: 'hold' },
+    slr:  { name: 'Straight-leg raises', unit: '', word: 'reps' },
+    bal:  { name: 'Single-leg balance', unit: 's', word: 'each leg' },
+  };
+  let RANGE = '4w';
+  function pavg(a){ return Math.round(a.reduce((x,y)=>x+y,0) / a.length * 10) / 10; }
+  function spark(series, lo, hi, color){
+    const n = series.length, rng = (hi - lo) || 1;
+    const y = v => 40 - ((v - lo) / rng) * 32 - 4;
+    const pts = series.map((v,i) => `${(i/(n-1))*100},${y(v)}`).join(' ');
+    return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none">
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="100" cy="${y(series[n-1])}" r="3" fill="${color}"/></svg>`;
+  }
+  function setRange(r){
+    RANGE = r;
+    document.querySelectorAll('#prog-range .segmented__opt').forEach(o => o.classList.toggle('is-active', o.dataset.r === r));
+    renderProgress();
+  }
+  function renderProgress(){
+    const d = PROG[RANGE];
+    const painNow = d.pain[d.pain.length-1], painStart = d.pain[0], drop = painStart - painNow;
+    const avgP = pavg(d.pain), adh = Math.round(d.done / d.total * 100);
+    const tile = (ic, v, l, col) => `<div class="pstat"><div class="pstat__ic">${ic}</div><div class="pstat__v"${col?` style="color:${col}"`:''}>${v}</div><div class="pstat__l">${l}</div></div>`;
+    const snapshot = `<div class="pstats">
+      ${tile('🔥', d.streak + '-day', 'streak', 'var(--accent)')}
+      ${tile('✅', d.done + '/' + d.total, 'sessions', 'var(--brand-ink)')}
+      ${tile('📉', avgP + '/10', 'avg pain', PAINC[Math.round(avgP)])}</div>`;
+
+    const painCard = `<section class="card">
+      <div class="card__title">Pain trend</div>
+      <div class="row between" style="align-items:flex-end;margin-top:2px">
+        <div><span class="pbig" style="color:${PAINC[painNow]}">${painNow}</span><span class="sub">/10 now</span></div>
+        <span class="stat-pill ${drop>0?'stat-pill--ok':'stat-pill--warn'}">${drop>0?'▼ '+drop+' lower':(drop<0?'▲ '+(-drop)+' higher':'no change')} vs start</span>
+      </div>
+      ${spark(d.pain, 0, 10, 'var(--brand)')}
+      <div class="row between"><span class="sub" style="font-size:11.5px">start ${painStart}/10</span><span class="sub" style="font-size:11.5px">${d.label}</span></div>
+    </section>`;
+
+    const maxTot = Math.max(...d.bars.map(b => b[2] || 1));
+    const bars = d.bars.map(b => {
+      const [lb, done, tot] = b, miss = Math.max(0, tot - done);
+      return `<div class="pbar-col" title="${lb}: ${done}/${tot}">
+        <div class="pbar-stack">
+          ${miss?`<div class="pbar-seg pbar-seg--miss" style="height:${(miss/maxTot)*100}%"></div>`:''}
+          <div class="pbar-seg pbar-seg--done" style="height:${(done/maxTot)*100}%"></div>
+        </div><div class="pbar-lb">${lb}</div></div>`;
+    }).join('');
+    const adhCard = `<section class="card mt-12">
+      <div class="row between"><div class="card__title" style="margin:0">Adherence</div><span class="pbig" style="font-size:22px;color:var(--brand-ink)">${adh}%</span></div>
+      <div class="pbar" style="margin-top:8px"><div class="pbar__fill" style="width:${adh}%"></div></div>
+      <div class="sub" style="margin-top:6px">${d.done} of ${d.total} sessions completed</div>
+      <div class="pbars">${bars}</div>
+    </section>`;
+
+    const exCards = Object.keys(d.ex).map(k => {
+      const s = d.ex[k], m = EXMETA[k], from = s[0], to = s[s.length-1], up = to - from;
+      const lo = Math.min(...s), hi = Math.max(...s);
+      return `<section class="card mt-12" onclick="openExercise('${k}')">
+        <div class="row between">
+          <div><div class="h3">${m.name}</div><div class="sub" style="margin-top:2px">${m.word}</div></div>
+          <span class="stat-pill ${up>=0?'stat-pill--ok':'stat-pill--warn'}">${up>=0?'▲ +'+up:'▼ '+up}${m.unit}</span>
+        </div>
+        <div class="row gap-12" style="align-items:center;margin-top:8px">
+          <div><span class="pbig" style="font-size:24px">${to}${m.unit}</span><div class="sub" style="font-size:11.5px">from ${from}${m.unit}</div></div>
+          <div style="flex:1">${spark(s, lo-1, hi, 'var(--brand)')}</div>
+        </div>
+      </section>`;
+    }).join('');
+
+    const exHead = `<div class="card__title" style="margin:20px 4px 8px">By exercise</div>`;
+    document.getElementById('progress-body').innerHTML = snapshot + painCard + adhCard + exHead + exCards;
+  }
+
+  /* ---------- program: day model ---------- */
+  const TODAY = 6;
+  const svg = {
+    slr:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5v6M12 9l-4 2M12 9l4 2M12 13.5l-3 5M12 13.5l3 5"/></svg>',
+    wall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5v5l-4 3M12 12.5l4 3M8 15.5v3M16 15.5v3"/></svg>',
+    bal:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5v6M12 13.5l-3 5M12 9l-3.5 1.5M12 9l3.5 1.5"/></svg>',
+    press:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5v5M12 12.5l-4 2.5M12 12.5l4 2.5M6 18h12"/></svg>',
+    step: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5v4l3 2M9 13l3-1.5M8 20l4-6 4 6"/></svg>',
+    chev: '<svg class="exitem__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    check:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-11"/></svg>',
+    arrow:'<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  };
+  const EX = {
+    slr: {name:'Straight-leg raises', meta:'3 sets × 12 reps · hold 3s', tag:'Quads', ic:svg.slr,
+      target:'3 sets × 12 reps · hold 3s · rest 30s',
+      tip:'Keep your lower back flat on the floor — no arching. Quality over speed.',
+      howto:['Lie on your back, one knee bent and the other leg straight.',
+             'Tighten your thigh, then lift the straight leg to the height of the bent knee.',
+             'Hold for 3 seconds at the top.',
+             'Lower slowly under control — that’s one rep.'],
+      feel:'A working sensation in the front of your thigh. Mild is fine.',
+      caution:'Sharp knee pain, or pain above 4/10. Stop and message Sam.',
+      muscles:[['Quadriceps',1],['Hip flexors',0]]},
+    wall: {name:'Wall sits', meta:'3 sets × 30s hold', tag:'Quads', ic:svg.wall,
+      target:'3 sets × 30s hold · rest 45s',
+      tip:'Only go as low as is comfortable — knees over ankles, never past your toes.',
+      howto:['Stand with your back flat against a wall, feet shoulder-width and ~50cm out.',
+             'Slide down until your knees are bent up to 90° (less if painful).',
+             'Hold, breathing normally.',
+             'Slide back up the wall to finish.'],
+      feel:'A burn building in your thighs through the hold. That’s normal.',
+      caution:'Knee pain during the hold. Reduce how low you go, or stop.',
+      muscles:[['Quadriceps',1],['Glutes',0]]},
+    bal: {name:'Single-leg balance', meta:'2 sets × 30s each leg', tag:'Balance', ic:svg.bal,
+      target:'2 sets × 30s each leg',
+      tip:'Stay near a wall or counter for safety. Progress by looking side to side.',
+      howto:['Stand on your injured leg, the other foot lifted just off the floor.',
+             'Keep a soft knee and level hips.',
+             'Balance for 30 seconds.',
+             'Swap legs and repeat.'],
+      feel:'Constant small adjustments in your ankle and hip. Some wobble is expected.',
+      caution:'A feeling of the knee giving way. Hold support and rest.',
+      muscles:[['Glutes',1],['Ankle stabilisers',0],['Calf',0]]},
+    squat: {name:'Mini squats', meta:'3 sets × 10 reps', tag:'Quads', ic:svg.wall,
+      target:'3 sets × 10 reps · rest 45s',
+      tip:'Small range to start — a quarter squat is plenty this phase.',
+      howto:['Stand feet shoulder-width, weight through your heels.',
+             'Bend knees to a shallow squat, keeping them tracking over your toes.',
+             'Drive back up to standing.'],
+      feel:'Even effort through both thighs.',
+      caution:'Pain at the front of the knee. Reduce the depth.',
+      muscles:[['Quadriceps',1],['Glutes',0]]},
+    ham: {name:'Hamstring curls', meta:'3 sets × 12 reps', tag:'Strength', ic:svg.slr,
+      target:'3 sets × 12 reps · rest 30s',
+      tip:'Control the return — don’t let the leg drop.',
+      howto:['Lie face down (or stand holding support).',
+             'Bend your knee, bringing the heel toward your bum.',
+             'Lower slowly under control.'],
+      feel:'Work in the back of your thigh.',
+      caution:'Cramping or sharp pain behind the knee. Stop.',
+      muscles:[['Hamstrings',1],['Calf',0]]},
+    press: {name:'Leg press', meta:'3 sets × 10 · therapist-guided', tag:'Quads', ic:svg.press,
+      target:'3 sets × 10 reps · at the clinic with Sam',
+      tip:'We’ll set the load together and check your knee alignment each rep.',
+      howto:['Sit in the machine with feet shoulder-width on the platform.',
+             'Press until your legs are almost straight (don’t lock out).',
+             'Lower slowly to 90° at the knee.'],
+      feel:'Strong, even effort through both thighs.',
+      caution:'Any knee pain — tell Sam immediately.',
+      muscles:[['Quadriceps',1],['Glutes',0]]},
+    step: {name:'Step-ups', meta:'3 sets × 8 each side', tag:'Strength', ic:svg.step,
+      target:'3 sets × 8 each side · at the clinic with Sam',
+      tip:'Push through the whole foot on the step, not your toes.',
+      howto:['Stand facing a step.','Step up leading with your injured leg.',
+             'Stand tall, then lower slowly back down.','Repeat, then swap sides.'],
+      feel:'Work in your thigh and glute of the stepping leg.',
+      caution:'Knee pain or instability. Lower the step height.',
+      muscles:[['Quadriceps',1],['Glutes',1]]},
+  };
+  const HOME_A = ['slr','wall','bal'];
+  const HOME_B = ['slr','squat','ham','bal'];
+  const DAYS = {
+    1: {dow:'Mon', loc:'home',   status:'done',     ex:HOME_A},
+    2: {dow:'Tue', loc:'home',   status:'done',     ex:HOME_B},
+    3: {dow:'Wed', loc:'home',   status:'done',     ex:HOME_A},
+    4: {dow:'Thu', loc:'rest'},
+    5: {dow:'Fri', loc:'home',   status:'done',     ex:HOME_B},
+    6: {dow:'Sat', loc:'home',   status:'today',    ex:HOME_A},
+    7: {dow:'Sun', loc:'rest'},
+    8: {dow:'Mon', loc:'home',   status:'upcoming', ex:HOME_B},
+    9: {dow:'Tue', loc:'clinic', status:'appt', time:'14:30', ex:['press','step']},
+  };
+
+  /* build the date strip */
+  function buildStrip() {
+  const strip = document.getElementById('datestrip');
+  strip.innerHTML = '';
+  Object.entries(DAYS).forEach(([n, d]) => {
+    n = +n;
+    const cell = document.createElement('div');
+    cell.className = 'dcell' + (d.status === 'done' ? ' dcell--done' : '')
+      + (d.loc === 'clinic' ? ' dcell--clinic' : '') + (n === TODAY ? ' dcell--today' : '');
+    cell.dataset.day = n;
+    let mark;
+    if (d.loc === 'rest') mark = '<span class="dcell__ic dcell__ic--rest">·</span>';
+    else if (d.loc === 'clinic') mark = '<span class="dcell__ic dcell__ic--clinic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 9v6M9 12h6"/></svg></span>';
+    else mark = '<span class="dcell__ic dcell__ic--home"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6"/><path d="M6 10.5V18h12v-7.5"/></svg></span>';
+    cell.innerHTML = `<span class="dcell__dow">${d.dow}</span><span class="dcell__num">${n}</span>${mark}`;
+    cell.addEventListener('click', () => selectDay(n));
+    strip.appendChild(cell);
+  });
+  }
+  buildStrip();
+
+  function exRow(key, done) {
+    const e = EX[key];
+    return `<div class="exitem ${done ? 'exitem--done' : ''}" onclick="openExercise('${key}')">
+      <div class="exitem__thumb">${done ? `<span class="exitem__check">${svg.check}</span>` : e.ic}</div>
+      <div class="exitem__body"><div class="exitem__name">${e.name}</div><div class="exitem__meta">${e.meta}</div></div>
+      <span class="chip" style="margin-right:6px">${e.tag}</span>${svg.chev}</div>`;
+  }
+
+  /* ---------- exercise detail ---------- */
+  function openExercise(key) {
+    const e = EX[key];
+    document.getElementById('ex-title').textContent = e.name;
+    const muscles = (e.muscles || []).map(([m, primary]) =>
+      `<span class="muscle ${primary ? '' : 'muscle--secondary'}">${m}</span>`).join('');
+    document.getElementById('ex-body').innerHTML = `
+      <div class="exhero">
+        <div class="exhero__fig">${e.ic}</div>
+        <div class="exhero__play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+        <span class="exhero__tag">▶ Demo · loops silently</span>
+      </div>
+
+      <div class="h1" style="margin:16px 0 8px">${e.name}</div>
+      <div class="row gap-8" style="flex-wrap:wrap">
+        <span class="chip chip--brand">${e.tag}</span>
+        <span class="chip">${e.target}</span>
+      </div>
+
+      <section class="tip" style="margin-top:16px">
+        <div class="tip__av">S</div>
+        <div><div class="tip__label">Tip from Sam</div><div class="tip__text">${e.tip}</div></div>
+      </section>
+
+      <div class="section-label">How to do it<span class="line"></span></div>
+      <ol class="howto">${e.howto.map(s => `<li>${s}</li>`).join('')}</ol>
+
+      <div class="feel" style="margin-top:8px">
+        <span class="feel__ic">💪</span>
+        <div><b>What you should feel</b><div class="sub">${e.feel}</div></div>
+      </div>
+
+      <section class="caution" style="margin-top:12px">
+        <div class="caution__ic">!</div>
+        <div><div class="caution__label">Stop if</div><div class="caution__text">${e.caution}</div></div>
+      </section>
+
+      <div class="section-label">Targets<span class="line"></span></div>
+      <div class="muscles">${muscles}</div>`;
+
+    const isClinic = key === 'press' || key === 'step';
+    document.getElementById('ex-cta').innerHTML = isClinic
+      ? `<button class="btn btn--ghost" onclick="toast('You’ll do this with Sam at the clinic')">🏥 Guided at your visit</button>`
+      : `<button class="btn btn--brand" onclick="startSession('${key}')">Start this exercise ${svg.arrow}</button>`;
+    document.getElementById('ex-cta').style.display = '';
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('is-active', x.dataset.target === 'program'));
+    show('exercise');
+    document.querySelector('[data-screen=exercise]').scrollTop = 0;
+  }
+
+  function goDay(n) { go('program'); selectDay(n); }
+
+  let selected = TODAY;
+  function selectDay(n) {
+    selected = n;
+    document.querySelectorAll('#datestrip .dcell').forEach(c =>
+      c.classList.toggle('is-active', +c.dataset.day === n));
+    const d = DAYS[n], body = document.getElementById('day-body'), cta = document.getElementById('cta-dock');
+    const dayLabel = n === TODAY ? 'Today' : `${d.dow} ${n}`;
+
+    if (d.loc === 'rest') {
+      body.innerHTML = `<div class="section-label">${dayLabel}<span class="line"></span></div>
+        <div class="card" style="background:var(--brand-softer);box-shadow:none;text-align:center;padding:28px 18px">
+          <div class="h2" style="margin-bottom:5px">Rest day 🌙</div>
+          <div class="sub">No exercises today — recovery is part of the plan.</div></div>`;
+      cta.style.display = 'none';
+      return;
+    }
+
+    const isClinic = d.loc === 'clinic';
+    const chip = isClinic
+      ? '<span class="chip chip--accent">🏥 At clinic</span>'
+      : '<span class="chip chip--brand">🏠 At home</span>';
+    const title = isClinic ? `Clinic visit · ${d.dow} ${n} · ${d.time}` : dayLabel;
+    const done = d.status === 'done';
+    body.innerHTML = `<div class="section-label">${title}<span class="line"></span>${chip}</div>`
+      + d.ex.map(k => exRow(k, done)).join('');
+
+    cta.style.display = '';
+    if (d.status === 'today')
+      cta.innerHTML = `<button class="btn btn--brand" onclick="startSession()">Start today’s session · 8 min ${svg.arrow}</button>`;
+    else if (done)
+      cta.innerHTML = `<button class="btn btn--ghost" onclick="toast('Session summary — task 1.7')">✓ Completed · view summary</button>`;
+    else if (isClinic)
+      cta.innerHTML = `<button class="btn btn--ghost" onclick="toast('Directions — task 2.x')">🗺️ Guided by Sam · get directions</button>`;
+    else /* upcoming home */
+      cta.innerHTML = `<button class="btn btn--ghost" onclick="startSession()">Start early ${svg.arrow}</button>`;
+  }
+  selectDay(TODAY);
+
+  /* ================= session player ================= */
+  const SETS = {
+    slr:{n:3,unit:'reps',last:12}, wall:{n:3,unit:'sec',last:30}, bal:{n:2,unit:'sec',last:30},
+    squat:{n:3,unit:'reps',last:10}, ham:{n:3,unit:'reps',last:12}, press:{n:3,unit:'reps',last:10}, step:{n:3,unit:'reps',last:8},
+  };
+  let S = null, restTimer = null;
+
+  function startSession(startKey) {
+    const list = HOME_A.slice();          // today's home exercises
+    S = { list, i: 0 };
+    if (startKey) { const idx = list.indexOf(startKey); if (idx >= 0) S.i = idx; }
+    document.getElementById('sess-seg').innerHTML = list.map(() => '<span></span>').join('');
+    loadEx();
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('is-active'));
+    show('session');
+  }
+  function exitSession() { clearRest(); go('today'); }
+
+  function loadEx() {
+    const key = S.list[S.i];
+    S.ex = { key, spec: SETS[key], sets: Array(SETS[key].n).fill(null), cur: 0, buffer: '' };
+    clearRest(); renderEx();
+  }
+
+  function renderEx() {
+    const { key, spec, sets, cur } = S.ex, e = EX[key];
+    document.querySelectorAll('#sess-seg span').forEach((s, idx) => {
+      s.className = idx < S.i ? 'done' : (idx === S.i ? 'cur' : '');
+    });
+    document.getElementById('sess-count').textContent = `${S.i + 1} / ${S.list.length}`;
+
+    const restBanner = S.rest != null ? `<div class="rest">
+      <span class="rest__t" id="rest-t">0:${String(S.rest).padStart(2,'0')}</span>
+      <span class="rest__lbl">Rest — next set coming up</span>
+      <button class="rest__skip" onclick="clearRest();renderEx()">Skip</button></div>` : '';
+
+    const rows = sets.map((v, idx) => {
+      const active = idx === cur, done = v !== null;
+      const showTyped = active && S.ex.buffer !== '';
+      const val = done ? v : (showTyped ? S.ex.buffer : spec.last);
+      const ghost = !done && !showTyped;
+      return `<div class="setrow ${active ? 'setrow--active' : ''} ${done ? 'setrow--done' : ''}">
+        <span class="setrow__n">Set ${idx + 1}</span>
+        <span class="setrow__val ${ghost ? 'ghost' : ''}">${val}</span>
+        <span class="setrow__unit">${spec.unit}</span>
+        ${done ? `<span class="setrow__done">${svg.check}</span>` : `<span class="setrow__last">Last: ${spec.last}</span>`}
+      </div>`;
+    }).join('');
+
+    document.getElementById('sess-main').innerHTML = `${restBanner}
+      <div class="sess__demo">${e.ic}<span class="exhero__tag">▶ ${e.name}</span></div>
+      <div class="h2">${e.name}</div>
+      <div class="sub" style="margin:3px 0 16px">${e.target}</div>
+      ${rows}`;
+    renderKeypad();
+  }
+
+  function renderKeypad() {
+    const { spec, cur } = S.ex;
+    const lastSet = cur === spec.n - 1, lastEx = S.i === S.list.length - 1;
+    const primaryLabel = !lastSet ? 'Next set' : (lastEx ? 'Finish session' : 'Complete exercise');
+    const digits = [1,2,3,4,5,6,7,8,9].map(d => `<button class="key" onclick="press('${d}')">${d}</button>`).join('');
+    document.getElementById('sess-keypad').innerHTML = `
+      <button class="key--last" onclick="commit(true)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 20v-4h4"/></svg>Same as last time · ${spec.last} ${spec.unit}</button>
+      <div class="keypad__grid">
+        ${digits}
+        <button class="key" style="visibility:hidden" tabindex="-1"></button>
+        <button class="key" onclick="press('0')">0</button>
+        <button class="key" onclick="press('back')"><svg viewBox="0 0 24 24"><path d="M20 5H9L3 12l6 7h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM12 9l5 6M17 9l-5 6"/></svg></button>
+      </div>
+      <button class="btn btn--brand" onclick="commit(false)">${primaryLabel} ${lastSet ? svg.check : svg.arrow}</button>`;
+  }
+
+  function press(k) {
+    if (k === 'back') S.ex.buffer = S.ex.buffer.slice(0, -1);
+    else if (S.ex.buffer.length < 3) S.ex.buffer += k;
+    renderEx();
+  }
+
+  function commit(useLast) {
+    const { spec } = S.ex;
+    const v = useLast ? spec.last : (S.ex.buffer !== '' ? parseInt(S.ex.buffer, 10) : spec.last);
+    S.ex.sets[S.ex.cur] = v; S.ex.buffer = '';
+    if (S.ex.cur < spec.n - 1) { S.ex.cur++; startRest(spec.unit === 'sec' ? 45 : 30); renderEx(); }
+    else if (S.i < S.list.length - 1) { S.i++; loadEx(); }
+    else finishSession();
+  }
+
+  function startRest(sec) {
+    S.rest = sec; clearInterval(restTimer);
+    restTimer = setInterval(() => {
+      S.rest--;
+      const t = document.getElementById('rest-t');
+      if (S.rest <= 0) { clearRest(); renderEx(); }
+      else if (t) t.textContent = '0:' + String(S.rest).padStart(2, '0');
+    }, 1000);
+  }
+  function clearRest() { clearInterval(restTimer); S && (S.rest = null); }
+
+  const PAINC = ['#12B886','#3FBF6F','#7FC93B','#B9CE2E','#F5C518','#F5A524','#F58224','#F5602A','#F03E3E','#E5484D','#D6293E'];
+  function painLabel(v){ return ['No pain','Minimal','Minimal','Mild','Mild','Moderate','Moderate','Strong','Strong','Severe','Severe'][v]; }
+
+  function finishSession() {
+    clearRest();
+    document.getElementById('sess-seg').innerHTML = '';
+    document.getElementById('sess-count').textContent = '';
+    S.pain = 2;
+    completeStep('celebrate');
+  }
+
+  function completeStep(step) {
+    const main = document.getElementById('sess-main'), cta = document.getElementById('sess-keypad');
+    const sets = S.list.reduce((a, k) => a + SETS[k].n, 0);
+    if (step === 'celebrate') {
+      main.innerHTML = `<div class="confetti" id="confetti"></div>
+        <div class="done">
+          <div class="done__check">${svg.check}</div>
+          <div class="done__title">Nice work, Gijs! 🎉</div>
+          <div class="done__sub">Knee rehab — Phase 2 · session complete</div>
+          <div class="summary">
+            <div class="summary__row"><div class="summary__ic">🏋️</div><div><div class="summary__v">${S.list.length} exercises</div><div class="summary__l">all completed</div></div></div>
+            <div class="summary__row"><div class="summary__ic">✅</div><div><div class="summary__v">${sets} sets logged</div><div class="summary__l">nice and consistent</div></div></div>
+            <div class="summary__row"><div class="summary__ic">⏱️</div><div><div class="summary__v">~8 minutes</div><div class="summary__l">quick and done</div></div></div>
+            <div class="summary__row"><div class="summary__ic">🔥</div><div><div class="summary__v">6-day streak</div><div class="summary__l">+1 today — keep it going</div></div></div>
+          </div></div>`;
+      const cf = document.getElementById('confetti'), cols = ['#0FA398','#F5A524','#5A67E8','#12B886','#F58224'];
+      for (let k = 0; k < 16; k++) { const i = document.createElement('i'); i.style.left = (5 + k * 6) + '%'; i.style.background = cols[k % 5]; i.style.animationDelay = (k % 6 * 0.12) + 's'; cf.appendChild(i); }
+      cta.innerHTML = `<button class="btn btn--brand" onclick="completeStep('pain')">Continue ${svg.arrow}</button>`;
+    }
+    else if (step === 'pain') {
+      main.innerHTML = `<div class="done" style="padding-top:26px">
+          <div class="done__title">How did your knee feel?</div>
+          <div class="done__sub">During this session</div>
+          <div style="margin-top:26px">
+            <div class="rate__val" id="rateVal">${S.pain}<span style="font-size:22px;color:var(--muted)">/10</span></div>
+            <div class="rate__lbl" id="rateLbl">${painLabel(S.pain)}</div>
+            <input type="range" class="rate__range" id="rateRange" min="0" max="10" value="${S.pain}">
+            <div class="rate__ends"><span>😌 No pain</span><span>Severe 😣</span></div>
+          </div></div>`;
+      const r = document.getElementById('rateRange'), val = document.getElementById('rateVal'), lbl = document.getElementById('rateLbl');
+      const paint = v => { val.style.color = PAINC[v]; lbl.style.color = PAINC[v]; val.innerHTML = `${v}<span style="font-size:22px;color:var(--muted)">/10</span>`; lbl.textContent = painLabel(v); };
+      paint(S.pain);
+      r.addEventListener('input', () => { S.pain = +r.value; paint(S.pain); });
+      cta.innerHTML = `<button class="btn btn--brand" onclick="completeStep('note')">Continue ${svg.arrow}</button>`;
+    }
+    else if (step === 'note') {
+      const flare = S.pain >= 6 ? `<div class="caution" style="margin:22px 0 4px"><div class="caution__ic">!</div><div><div class="caution__label">Higher pain logged</div><div class="caution__text">Sam will be notified so they can check in.</div></div></div>` : '';
+      main.innerHTML = `<div style="padding-top:24px">
+          <div class="done__title" style="text-align:center">Anything to tell Sam?</div>
+          <div class="done__sub" style="text-align:center">Optional — goes straight to your physio</div>
+          ${flare}
+          <textarea class="notearea" id="note" placeholder="e.g. felt a small twinge on the last set…" style="margin-top:18px"></textarea>
+          <button class="key--last" style="margin-top:12px" onclick="toast('Attach photo / video — task 1.8')">📎 Add a photo or video</button>
+        </div>`;
+      cta.innerHTML = `<div style="display:flex;gap:10px">
+          <button class="btn btn--ghost" style="flex:1" onclick="finishDone(false)">Skip</button>
+          <button class="btn btn--brand" style="flex:1.5" onclick="finishDone(true)">Send to Sam</button></div>`;
+    }
+  }
+
+  function finishDone(sent) {
+    const noteEl = document.getElementById('note');
+    const note = noteEl ? noteEl.value.trim() : '';
+    logSessionToChat(S.pain, sent ? note : '');
+    updateTodayDone();
+    publishSession(S.pain, sent ? note : '');
+    go('today');
+    toast(sent && note ? 'Sent to Sam · session logged ✓' : 'Session logged ✓ — Sam can see your progress');
+  }
+
+  /* ---- live link 3.2: persist the session, then nudge open pro pages live ---- */
+  function publishSession(pain, note) {
+    const done = S.list.length;
+    const evt = { type: 'session', client: 'Gijs De Smet', pain: pain,
+      note: note || '', exercises: done, done: `${done} / ${done} done` };
+    if (window.muveStore) muveStore.applySession(evt);   // durable — survives navigation
+    if (window.muveBus) muveBus.publish(evt);            // live — for pages already open
+  }
+
+  // session complete → post the pain pill (+ optional note) into the real thread so Sam sees it.
+  // No auto-reply — the physio responds for real via their Messages app.
+  function logSessionToChat(pain, note) {
+    if (!document.getElementById('chat-body')) return;
+    const time = nowHM();
+    const pill = { from:'system', kind:'syspill', pain:pain, time:time };
+    appendChatMsg(pill); relay(pill);
+    if (note) { const nm = { from:'client', text:note, time:time }; appendChatMsg(nm); relay(nm); }
+    scrollChat();
+  }
+
+  function updateTodayDone() {
+    const t = document.querySelector('[data-screen=today]');
+    const ring = t.querySelector('.ring'); if (ring) { ring.style.setProperty('--p', 100); ring.querySelector('.ring__label').textContent = '3/3'; }
+    const cta = t.querySelector('.card .btn'); if (cta) { cta.className = 'btn btn--ghost'; cta.style.marginTop = '16px'; cta.innerHTML = `✓ Completed today · view summary`; cta.setAttribute('onclick', "toast('Session summary — task 1.7')"); }
+    const todayDot = t.querySelector('.week__day.is-today .week__dot'); if (todayDot) { todayDot.className = 'week__dot week__dot--done'; todayDot.textContent = '✓'; }
+    const streak = t.querySelector('.chip--accent'); if (streak) streak.textContent = '🔥 6-day streak';
+    t.querySelectorAll('.sub.center').forEach(el => { if (el.textContent.includes('sessions')) el.textContent = '5 of 5 sessions done — nailed it 🎯'; });
+  }
+
+  /* deep-link: #program (+ ?loc=clinic) */
+  window.addEventListener('DOMContentLoaded', () => {
+    if (location.search.includes('onboard')) startOnboard();
+    const h = location.hash.replace('#', '');
+    if (h) { const tab = [...document.querySelectorAll('.tab')].find(t => t.dataset.target === h); if (tab) tab.click(); }
+    if (location.search.includes('clinic')) selectDay(9);
+    const m = location.search.match(/day=(\d+)/); if (m) selectDay(+m[1]);
+    const ex = location.search.match(/ex=(\w+)/); if (ex && EX[ex[1]]) openExercise(ex[1]);
+    if (location.search.includes('complete')) {
+      startSession();
+      const st = (location.search.match(/complete=(\w+)/) || [])[1];
+      if (st === 'pain') { S.pain = 3; completeStep('pain'); }
+      else if (st === 'note') { S.pain = 7; completeStep('note'); }
+      else finishSession();
+    }
+    else if (location.search.includes('sdemo')) { startSession(); commit(true); }
+    else if (location.search.includes('session')) startSession();
+    if (location.search.includes('sb')) { const s = document.querySelector('.screen:not([hidden])'); if (s) s.scrollTop = 2000; }
+  });
+
+  function scrollChat() {
+    const s = document.querySelector('[data-screen=messages]');
+    if (s && !s.hidden) s.scrollTop = s.scrollHeight;
+  }
+  function nowHM(){ const n=new Date(); return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
+  // render a chat item; m = {from:'client'|'pro'|'system', text, time, kind, pain}
+  function appendChatMsg(m){
+    const body = document.getElementById('chat-body'); if (!body) return;
+    if (m.kind === 'syspill') {
+      const t = m.pain >= 6 ? `⚠️ You reported pain ${m.pain}/10 after today’s session` : `✅ Session completed · pain ${m.pain}/10`;
+      body.insertAdjacentHTML('beforeend', `<div class="syspill"><span>${t}</span></div>`); scrollChat(); return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = m.from === 'client' ? 'msg msg--out' : 'msg';
+    wrap.innerHTML = `<div class="bubble"></div><div class="msg__time">${m.from==='client'?'You':'Sam'} · ${m.time}</div>`;
+    wrap.querySelector('.bubble').textContent = m.text;
+    body.appendChild(wrap); scrollChat();
+  }
+  function relay(m){ if (window.muveStore) muveStore.addMessage('Gijs De Smet', m); if (window.muveBus) muveBus.publish(Object.assign({ type:'message', client:'Gijs De Smet' }, m)); }
+  function sendMsg() {
+    const inp = document.getElementById('chat-input'), text = inp.value.trim();
+    if (!text) return;
+    const m = { from:'client', text:text, time:nowHM() };
+    appendChatMsg(m); inp.value = ''; relay(m);
+  }
+  // replay any live messages already in the store (survives reload / navigation)
+  (function loadChat(){
+    if (!window.muveStore) return;
+    muveStore.messages('Gijs De Smet').forEach(appendChatMsg);
+  })();
+  if (window.muveBus) muveBus.subscribe(function (m) {
+    if (m && m.type === 'message' && m.client === 'Gijs De Smet' && m.from === 'pro') {
+      appendChatMsg(m);
+      const tab = document.querySelector('.tab[data-target="messages"]');
+      if (tab && tab !== document.querySelector('.tab.is-active')) toast('💬 New message from Sam');
+    }
+  });
+
+  /* ---- live link: receive an assigned program from the pro app ---- */
+  function slug(n) { return n.toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+  function ensureEx(e) {
+    let key = Object.keys(EX).find(k => EX[k].name === e.n);
+    if (!key) { key = slug(e.n); if (!EX[key]) EX[key] = { name: e.n, tag: 'Rehab', ic: svg.slr, howto: ['Follow Sam’s guidance for this exercise.'], feel: 'A gentle working sensation — mild is fine.', caution: 'Stop if pain rises above 4/10 and message Sam.', muscles: [['Target area', 1]] }; }
+    SETS[key] = { n: e.sets || 3, unit: e.m === 'hold' ? 'sec' : 'reps', last: e.val || 10 };
+    const unit = e.m === 'hold' ? 'sec hold' : 'reps';
+    EX[key].meta = `${e.sets} sets × ${e.val} ${unit}`;
+    EX[key].target = EX[key].meta + ' · rest 30s';
+    if (e.tip) EX[key].tip = e.tip;
+    return key;
+  }
+  const WD = { Mon:[1,8], Tue:[2], Wed:[3], Thu:[4], Fri:[5], Sat:[6], Sun:[7] };
+  const DOWByNum = { 1:'Mon',2:'Tue',3:'Wed',4:'Thu',5:'Fri',6:'Sat',7:'Sun',8:'Mon',9:'Tue' };
+  function applyAssignedProgram(p) {
+    const routines = p.routines || [{ name: p.name, loc: 'home', days: ['Mon','Wed','Fri','Sat'], ex: p.home || [] }];
+    // reset every day to rest, then lay routines onto their days
+    Object.keys(DAYS).forEach(n => { n = +n; DAYS[n] = { dow: DOWByNum[n], loc: 'rest' }; });
+    routines.forEach(rt => {
+      const keys = (rt.ex || []).map(ensureEx);
+      if (rt.loc === 'clinic') { DAYS[9] = { dow: 'Tue', loc: 'clinic', status: 'appt', time: '14:30', ex: keys }; return; }
+      (rt.days || []).forEach(wd => (WD[wd] || []).forEach(dn => {
+        DAYS[dn] = { dow: wd, loc: 'home', status: dn < TODAY ? 'done' : (dn === TODAY ? 'today' : 'upcoming'), ex: keys, routine: rt.name };
+      }));
+    });
+
+    const today = DAYS[TODAY], todayEx = (today && today.ex) || [];
+    HOME_A.length = 0; HOME_A.push(...todayEx);
+    const hero = document.querySelector('[data-screen=today] .card');
+    hero.querySelector('.h2').textContent = p.name;
+    hero.querySelector('.sub').textContent = todayEx.length ? `${todayEx.length} exercises · about ${Math.max(5, todayEx.length * 3)} minutes${today.routine ? ' · ' + today.routine : ''}` : 'Rest day today 🌙';
+    hero.querySelector('.ring__label').textContent = '0/' + todayEx.length;
+
+    const t = document.querySelector('[data-screen=today]');
+    let b = document.getElementById('assign-banner');
+    if (!b) { b = document.createElement('section'); b.id = 'assign-banner'; b.className = 'appt'; b.style.cssText = 'margin-bottom:16px;background:var(--physio-soft);border:1px solid #C9CEF6'; t.insertBefore(b, t.firstChild); }
+    const rcount = routines.length;
+    b.innerHTML = `<div class="appt__ic" style="background:var(--physio)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4L19 6"/></svg></div>
+      <div class="appt__body"><div class="appt__when" style="color:var(--physio-ink)">Sam updated your program</div><div class="appt__what" style="color:#4a4fa0">${p.name}${rcount>1?' · '+rcount+' routines':''} · just now</div></div>
+      <span class="appt__cd" style="color:var(--physio-ink)">New</span>`;
+    buildStrip();
+    selectDay(TODAY);
+    go('today');
+    if (hero.animate) hero.animate([{ boxShadow: '0 0 0 0 rgba(90,103,232,.55)' }, { boxShadow: '0 0 0 14px rgba(90,103,232,0)' }], { duration: 1000, easing: 'ease-out' });
+    toast('✨ New program from Sam');
+  }
+  if (window.muveBus) muveBus.subscribe(function (m) { if (m && m.type === 'assign' && m.program) applyAssignedProgram(m.program); });
+
+  /* ---- live link: physio booked/rescheduled a visit → update the phone ---- */
+  function applyAppointment(appt, live) {
+    document.querySelectorAll('.appt').forEach(function (card) {
+      var when = card.querySelector('.appt__when');
+      if (!when || !/Physio visit|upcoming visit/.test(when.textContent)) return;
+      var what = card.querySelector('.appt__what'), cd = card.querySelector('.appt__cd');
+      if (!appt) {
+        when.textContent = 'No upcoming visit';
+        if (what) what.textContent = 'Tap to request one with Sam';
+        if (cd) cd.textContent = '';
+        return;
+      }
+      when.textContent = 'Physio visit · ' + appt.dayName + ' ' + appt.date + ', ' + appt.time;
+      if (what) what.textContent = 'with Sam · City Physio, Puurs';
+      if (cd) { var n = appt.date - 6; cd.textContent = n <= 0 ? 'today' : (n === 1 ? 'tomorrow' : 'in ' + n + ' days'); }
+      if (live && card.animate) card.animate(
+        [{ boxShadow: '0 0 0 0 rgba(245,165,36,.55)' }, { boxShadow: '0 0 0 12px rgba(245,165,36,0)' }],
+        { duration: 1000, easing: 'ease-out' });
+    });
+  }
+  (function initAppointment() {
+    if (!window.muveStore) return;
+    var st = muveStore.client('Gijs De Smet');
+    if (st && st.appointment !== undefined) applyAppointment(st.appointment, false);
+    if (st) applyApptRequest(st.apptRequest || null);
+  })();
+  if (window.muveBus) muveBus.subscribe(function (m) {
+    if (m && m.type === 'appointment' && m.client === 'Gijs De Smet') {
+      applyAppointment(m.appt, true);
+      applyApptRequest(null);   // physio acted → clear the pending request pill
+      toast(m.appt ? '📅 Sam updated your appointment' : '📅 Your visit was cancelled');
+    }
+  });
+
+  /* ---- appointment detail sheet + requests (1.9) ---- */
+  function openApptSheet() {
+    var st = window.muveStore ? muveStore.client('Gijs De Smet') : null;
+    var a = st && st.appointment, req = st && st.apptRequest;
+    var hasAppt = !!a;
+    document.getElementById('apptd-when').textContent = hasAppt ? (a.dayName + ' ' + a.date + ', ' + a.time) : 'No upcoming visit';
+    document.getElementById('apptd-resched').style.display = hasAppt ? '' : 'none';
+    document.getElementById('apptd-cancel').style.display = hasAppt ? '' : 'none';
+    var rn = document.getElementById('apptd-req');
+    if (req) { rn.hidden = false; document.getElementById('apptd-req-text').textContent =
+      (req.kind === 'cancel' ? 'You asked Sam to cancel this visit.' : 'You asked Sam to reschedule this visit.') + ' Sam will confirm.'; }
+    else rn.hidden = true;
+    document.getElementById('appt-sheet').hidden = false;
+  }
+  function closeApptSheet() { document.getElementById('appt-sheet').hidden = true; }
+  function requestAppt(kind) {
+    if (window.muveStore) muveStore.setApptRequest('Gijs De Smet', { kind: kind });
+    if (window.muveBus) muveBus.publish({ type: 'appt-request', client: 'Gijs De Smet', kind: kind });
+    applyApptRequest({ kind: kind });
+    closeApptSheet();
+    toast(kind === 'cancel' ? 'Cancellation request sent to Sam' : 'Reschedule request sent to Sam');
+  }
+  function applyApptRequest(req) {
+    document.querySelectorAll('.appt').forEach(function (card) {
+      var when = card.querySelector('.appt__when');
+      if (!when || !/Physio visit|upcoming visit/.test(when.textContent)) return;
+      var cd = card.querySelector('.appt__cd');
+      var pill = card.querySelector('.appt__req');
+      if (req) {
+        if (cd && !cd.classList.contains('appt__req')) cd.style.display = 'none';
+        if (!pill) { pill = document.createElement('span'); pill.className = 'appt__cd appt__req'; card.appendChild(pill); }
+        pill.textContent = req.kind === 'cancel' ? '⟳ Cancel requested' : '⟳ Reschedule requested';
+      } else {
+        if (pill) pill.remove();
+        if (cd) cd.style.display = '';
+      }
+    });
+  }
+
+  /* ---- flare-up / pain check-in (3.4) → live alert to the physio ---- */
+  let flarePain = 3;
+  function openFlareSheet() {
+    const r = document.getElementById('flareRange'), val = document.getElementById('flareVal'),
+      lbl = document.getElementById('flareLbl'), caution = document.getElementById('flareCaution');
+    const paint = v => { flarePain = +v; val.style.color = PAINC[v]; lbl.style.color = PAINC[v];
+      val.innerHTML = `${v}<span style="font-size:22px;color:var(--muted)">/10</span>`; lbl.textContent = painLabel(v); caution.hidden = v < 6; };
+    r.value = 3; paint(3); r.oninput = () => paint(r.value);
+    document.getElementById('flareNote').value = '';
+    document.getElementById('flare-sheet').hidden = false;
+  }
+  function closeFlareSheet() { document.getElementById('flare-sheet').hidden = true; }
+  function sendFlare() {
+    const note = document.getElementById('flareNote').value.trim(), time = nowHM();
+    if (window.muveStore) muveStore.flagPain('Gijs De Smet', flarePain, note, time);
+    if (window.muveBus) muveBus.publish({ type:'painflag', client:'Gijs De Smet', pain:flarePain, note:note, time:time });
+    if (typeof relay === 'function') { relay({ from:'system', kind:'syspill', pain:flarePain, time:time }); if (note) relay({ from:'client', text:note, time:time }); }
+    closeFlareSheet();
+    toast(flarePain >= 6 ? 'Sam has been notified 🙏' : 'Logged — thanks for checking in ✓');
+  }
+
+  /* ---- first-run onboarding (1.0): connect → meet plan → log first exercise ---- */
+  const OB_STEPS = 4;
+  let obStep = 0, obConnected = false;
+  function startOnboard() { obStep = 0; obConnected = false; document.getElementById('onboard').hidden = false; renderOnboard(); }
+  function obNext() { if (obStep < OB_STEPS - 1) { obStep++; renderOnboard(); } }
+  function obFinish() { document.getElementById('onboard').hidden = true; go('today'); toast('You’re all set — nice work, Gijs 🎉'); }
+  function obCodeInput() { const v = document.getElementById('ob-code').value.trim(); document.getElementById('ob-connect-btn').disabled = v.length < 3; }
+  function obConnect() {
+    obConnected = true;
+    document.getElementById('ob-connected').innerHTML =
+      `<div class="ob-card ob-card--physio"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div>
+        <div><div style="font-weight:800">Sam Janssen</div><div class="muted" style="font-size:13px">City Physio, Puurs · your physio</div></div>
+        <span class="chip chip--brand" style="margin-left:auto">✓ Linked</span></div>`;
+    document.getElementById('ob-code').disabled = true;
+    const b = document.getElementById('ob-connect-btn'); b.textContent = 'Continue'; b.disabled = false; b.setAttribute('onclick', 'obNext()');
+  }
+  function obLogFirst() {
+    document.getElementById('ob-first').innerHTML =
+      `<div class="ob-check" style="margin-top:8px">${svg.check}</div>
+       <div class="ob-title" style="text-align:center">First one done! 🎉</div>
+       <div class="ob-sub" style="text-align:center">That’s the whole idea — small daily wins. The rest of today’s session is waiting on your home screen.</div>`;
+    const b = document.getElementById('ob-first-btn'); b.textContent = 'Go to Today'; b.setAttribute('onclick', 'obFinish()');
+  }
+  function renderOnboard() {
+    document.getElementById('ob-bar').innerHTML = Array.from({ length: OB_STEPS }, (_, i) => `<div class="ob__dot ${i <= obStep ? 'on' : ''}"></div>`).join('');
+    const body = document.getElementById('ob-body');
+    if (obStep === 0) body.innerHTML = `
+      <div class="ob__spacer"></div>
+      <div class="ob-logo"><span class="dot">m</span> müve</div>
+      <div class="ob-title">Welcome, Gijs 👋</div>
+      <div class="ob-sub">Your recovery, guided every day. Let’s get you set up in under a minute.</div>
+      <div class="ob__spacer"></div>
+      <button class="btn btn--brand" onclick="obNext()">Get started <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
+    else if (obStep === 1) body.innerHTML = `
+      <div class="ob-ic">🔗</div>
+      <div class="ob-title">Connect to your physio</div>
+      <div class="ob-sub">Enter the invite code from your physiotherapist, or scan their QR.</div>
+      <input class="ob-input" id="ob-code" placeholder="CODE" maxlength="8" oninput="obCodeInput()">
+      <div id="ob-connected"></div>
+      <div class="ob-or">— or —</div>
+      <button class="btn btn--ghost" onclick="toast('Scan QR — prototype')">📷 Scan QR code</button>
+      <div class="ob__spacer"></div>
+      <button class="btn btn--brand" id="ob-connect-btn" disabled onclick="obConnect()">Connect</button>`;
+    else if (obStep === 2) body.innerHTML = `
+      <div class="ob-ic">📋</div>
+      <div class="ob-title">Sam built you a plan</div>
+      <div class="ob-sub">Here’s what your recovery looks like. You’ll do a little most days — we’ll guide each one.</div>
+      <div class="ob-card">
+        <div class="h-eyebrow">Your program</div>
+        <div class="h2" style="margin-top:4px">Knee rehab — Phase 2</div>
+        <div class="sub" style="margin-top:4px">3 exercises · about 8 minutes · Mon · Wed · Fri · Sat</div>
+        <div class="row gap-8" style="margin-top:12px;flex-wrap:wrap"><span class="chip">Quads</span><span class="chip">Balance</span><span class="chip">Mobility</span></div>
+      </div>
+      <div class="ob__spacer"></div>
+      <button class="btn btn--brand" onclick="obNext()">Looks good <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
+    else body.innerHTML = `
+      <div id="ob-first">
+        <div class="ob-ic">🏋️</div>
+        <div class="ob-title">Log your first exercise</div>
+        <div class="ob-sub">The best way to start is to just do one. Here’s the first — give it a go, then tap below.</div>
+        <div class="ob-card"><div class="row gap-12" style="align-items:center">
+          <div class="exitem__thumb" style="width:46px;height:46px">${svg.slr}</div>
+          <div><div style="font-weight:800">Straight-leg raises</div><div class="sub" style="font-size:13px">3 sets × 12 reps · hold 3s</div></div>
+        </div></div>
+      </div>
+      <div class="ob__spacer"></div>
+      <button class="btn btn--brand" id="ob-first-btn" onclick="obLogFirst()">✓ I did my first set</button>`;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.style.opacity = 1; el.style.transform = 'translate(-50%,0)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.opacity = 0; el.style.transform = 'translate(-50%,20px)'; }, 1600);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müve — program builder</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<script src="../shared/bus.js"></script>
+<script src="../shared/templates.js"></script>
+</head>
+<body>
+<div class="web">
+  <aside class="rail">
+    <div class="rail__logo"><span class="dot">m</span> müve</div>
+    <button class="rail__item is-active" onclick="location.href='index.html'"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M18.5 19a5 5 0 0 0-3-4.6"/></svg>Clients</button>
+    <button class="rail__item" onclick="location.href='library.html'"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 18v2M16 18v2"/></svg>Exercise library</button>
+    <button class="rail__item" onclick="location.href='templates.html'"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Templates</button>
+    <button class="rail__item" onclick="location.href='schedule.html'"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>Schedule</button>
+    <button class="rail__item" onclick="location.href='messages.html'"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<span class="badge">2</span></button>
+    <button class="rail__item" onclick="toast('Practice — task 2.11')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></svg>Practice</button>
+    <div class="rail__spacer"></div>
+    <div class="rail__me"><div class="avatar" style="background:linear-gradient(140deg,#7C8CF8,#4E5BD6)">S</div><div><div style="font-weight:700;font-size:14px">Sam Janssen</div><div class="muted" style="font-size:12px">City Physio</div></div></div>
+  </aside>
+
+  <div class="workspace">
+    <div class="topbar">
+      <button class="iconbtn" onclick="history.length>1?history.back():location.href='client.html'"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="topbar__title">New program</div>
+      <span class="chip chip--brand" style="font-size:13px">for Gijs De Smet</span>
+      <div style="flex:1"></div>
+    </div>
+
+    <div class="content">
+      <section class="card">
+        <input class="build-input" value="Knee rehab — Phase 2" spellcheck="false">
+        <div class="build-meta">
+          <span class="chip" onclick="toast('Phase & duration — prototype')">📈 Phase 2 · Week 3 of 6</span>
+          <span class="chip" onclick="toast('Goal — prototype')">🎯 Goal: return to running</span>
+        </div>
+      </section>
+
+      <div class="rtabs" id="rtabs"></div>
+      <div id="routine-body"></div>
+
+      <div style="height:86px"></div>
+      <div class="buildbar">
+        <span class="muted" style="font-size:13.5px" id="summary"></span>
+        <div class="spacer"></div>
+        <button class="btn-ghost-web" onclick="toast('Saved as template — task 2.5')">Save as template</button>
+        <button class="btn-web" onclick="assign()"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg>Assign to Gijs</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="picker" hidden>
+  <div class="modal__panel">
+    <div class="modal__head">
+      <span class="modal__title">Add exercise <span class="muted" id="picker-dest" style="font-weight:600"></span></span>
+      <div class="topbar__search" style="max-width:280px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="picker-search" placeholder="Search…" oninput="renderPicker(this.value)"></div>
+      <button class="iconbtn" onclick="closePicker()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal__body"><div class="exgrid" id="picker-grid"></div></div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:all .25s var(--ease);z-index:80;pointer-events:none;box-shadow:var(--shadow-pop)"></div>
+
+<script>
+  const FIG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M12 7.5v6M12 9l-4.5 2M12 9l4.5 2M12 13.5l-3.5 5.5M12 13.5l3.5 5.5"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  const GRAD = { Strength:'linear-gradient(150deg,#0F766E,#12B3A6)', Mobility:'linear-gradient(150deg,#4E5BD6,#7C8CF8)', Balance:'linear-gradient(150deg,#E8890C,#F5A524)', Stretch:'linear-gradient(150deg,#12B886,#3FBF6F)' };
+  const LIB = [
+    {n:'Straight-leg raises', r:'Knee', t:'Strength', d:'0:14', m:'reps'}, {n:'Wall sits', r:'Knee', t:'Strength', d:'0:20', m:'hold'},
+    {n:'Single-leg balance', r:'Ankle', t:'Balance', d:'0:16', m:'hold'}, {n:'Mini squats', r:'Knee', t:'Strength', d:'0:18', m:'reps'},
+    {n:'Hamstring curls', r:'Knee', t:'Strength', d:'0:15', m:'reps'}, {n:'Leg press', r:'Knee', t:'Strength', d:'0:22', m:'reps'},
+    {n:'Step-ups', r:'Knee', t:'Strength', d:'0:19', m:'reps'}, {n:'Clamshells', r:'Hip', t:'Strength', d:'0:17', m:'reps'},
+    {n:'Glute bridge', r:'Hip', t:'Strength', d:'0:16', m:'hold'}, {n:'Heel slides', r:'Knee', t:'Mobility', d:'0:13', m:'reps'},
+    {n:'Terminal knee extension', r:'Knee', t:'Strength', d:'0:15', m:'reps'}, {n:'Calf raises', r:'Ankle', t:'Strength', d:'0:12', m:'reps'},
+    {n:'Plank', r:'Core', t:'Strength', d:'0:20', m:'hold'}, {n:'Side plank', r:'Core', t:'Strength', d:'0:18', m:'hold'},
+  ];
+  const byName = n => LIB.find(x => x.n === n);
+  const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+  // program = routines. Each routine is ONE collection of exercises with a location.
+  const prog = { routines: [
+    { name:'Routine A', loc:'home', days:['Mon','Wed','Fri'],
+      ex:[ {n:'Straight-leg raises', sets:3, val:12, m:'reps', rest:30, tip:'Keep your lower back flat — no arching.'},
+           {n:'Wall sits', sets:3, val:30, m:'hold', rest:45, tip:''} ] },
+    { name:'Routine B', loc:'home', days:['Tue','Sat'],
+      ex:[ {n:'Single-leg balance', sets:2, val:30, m:'hold', rest:30, tip:'Stay near a wall for safety.'},
+           {n:'Mini squats', sets:3, val:10, m:'reps', rest:45, tip:''} ] },
+    { name:'Clinic session', loc:'clinic', days:['Tue'],
+      ex:[ {n:'Leg press', sets:3, val:10, m:'reps', rest:60, tip:'We’ll set the load together.'} ] },
+  ]};
+  let cur = 0, openTips = new Set();
+  const R = () => prog.routines[cur];
+
+  const svg = { check:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><path d="M5 12l4 4 10-11"/></svg>' };
+  function exThumb(name) { const x = byName(name) || {t:'Strength'}; return `<div class="brow__thumb" style="background:${GRAD[x.t]}">${FIG}</div>`; }
+
+  function renderTabs() {
+    document.getElementById('rtabs').innerHTML = prog.routines.map((rt, i) => {
+      const sched = rt.loc === 'clinic' ? 'Tuesdays' : (rt.days.join(' · ') || 'no days');
+      return `<button class="rtab ${i===cur?'on':''}" onclick="selectRoutine(${i})">${rt.loc==='clinic'?'🏥':'🏠'} ${rt.name} <small>${sched}</small></button>`;
+    }).join('') + `<button class="rtab-add" onclick="addRoutine()">＋ Add routine</button>`;
+  }
+
+  function rowHtml(e, i) {
+    const key = cur + ':' + i, tipOpen = openTips.has(key) || e.tip;
+    return `<div class="brow">
+      ${exThumb(e.n)}
+      <div class="brow__main">
+        <div class="brow__name">${e.n}</div>
+        <div class="brow__targets">
+          <span class="tfield">sets <input type="number" value="${e.sets}" onchange="setVal(${i},'sets',this.value)"></span>
+          <div class="measure-seg" title="Reps or hold time">
+            <button class="${e.m==='reps'?'on':''}" onclick="setMeasure(${i},'reps')">reps</button>
+            <button class="${e.m==='hold'?'on':''}" onclick="setMeasure(${i},'hold')">hold</button>
+          </div>
+          <span class="tfield"><input type="number" value="${e.val}" onchange="setVal(${i},'val',this.value)">${e.m==='hold'?'sec':'reps'}</span>
+          <span class="tfield">rest <input type="number" value="${e.rest}" onchange="setVal(${i},'rest',this.value)">sec</span>
+        </div>
+        ${tipOpen
+          ? `<div class="brow__tip"><textarea placeholder="Personal tip for Gijs (shown inside the exercise)…" onchange="setVal(${i},'tip',this.value)">${e.tip}</textarea></div>`
+          : `<div class="tip-toggle" onclick="showTip(${i})">💬 Add a personal tip</div>`}
+      </div>
+      <div class="brow__actions">
+        <button class="iconbtn-sm del" onclick="removeEx(${i})" title="Remove"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12"/></svg></button>
+      </div>
+    </div>`;
+  }
+  function renderBody() {
+    const rt = R();
+    const days = DOW.map(d => `<button class="rday ${rt.days.includes(d)?'on':''}" onclick="toggleDay('${d}')">${d[0]}</button>`).join('');
+    const schedule = rt.loc === 'clinic'
+      ? `<span class="chip chip--accent bsched" onclick="toast('Set clinic appointments — task 2.13')">📅 Tuesdays · next Tue 9, 14:30</span>`
+      : `<div class="rdays" title="Days this routine is done">${days}</div>`;
+    document.getElementById('routine-body').innerHTML = `
+      <div class="routine-bar">
+        <input class="rname-input" value="${rt.name}" onchange="setName(this.value)" spellcheck="false">
+        <div class="loc-seg">
+          <button class="${rt.loc==='home'?'on':''}" onclick="setLoc('home')">🏠 At home</button>
+          <button class="${rt.loc==='clinic'?'on clinic':''}" onclick="setLoc('clinic')">🏥 At clinic</button>
+        </div>
+        ${schedule}
+        ${prog.routines.length>1 ? `<button class="rdel" onclick="delRoutine()">Delete routine</button>` : ''}
+      </div>
+      <section class="bsec">
+        <div class="bsec__head">
+          <div class="bsec__title">Exercises <span class="bsec__count">· ${rt.ex.length}</span></div>
+          <button class="bsec__add" onclick="openPicker()">＋ Add exercise</button>
+        </div>
+        ${rt.ex.length ? rt.ex.map((e,i)=>rowHtml(e,i)).join('')
+          : `<div class="bempty">No exercises yet — click <b>＋ Add exercise</b> to pick from your library.</div>`}
+      </section>`;
+  }
+  function renderAll() {
+    renderTabs(); renderBody();
+    const tot = prog.routines.reduce((a,rt)=>a+rt.ex.length,0);
+    const homeN = prog.routines.filter(r=>r.loc==='home').length, clinN = prog.routines.filter(r=>r.loc==='clinic').length;
+    document.getElementById('summary').textContent = `${prog.routines.length} routines (${homeN} home · ${clinN} clinic) · ${tot} exercises`;
+  }
+
+  function selectRoutine(i){ cur = i; renderAll(); }
+  function addRoutine(){ const letter = String.fromCharCode(65 + prog.routines.filter(r=>r.loc==='home').length); prog.routines.push({name:'Routine '+letter, loc:'home', days:[], ex:[]}); cur = prog.routines.length-1; renderAll(); }
+  function delRoutine(){ prog.routines.splice(cur,1); cur = Math.max(0, cur-1); renderAll(); }
+  function setName(v){ R().name = v || 'Routine'; renderTabs(); }
+  function setLoc(loc){ R().loc = loc; renderAll(); }
+  function toggleDay(d){ const days = R().days; const k = days.indexOf(d); k>=0 ? days.splice(k,1) : days.push(d); days.sort((a,b)=>DOW.indexOf(a)-DOW.indexOf(b)); renderAll(); }
+
+  function setVal(i,k,v){ R().ex[i][k] = (k==='tip')?v:(+v||0); if(k==='tip') renderBody(); }
+  function setMeasure(i,m){ const e=R().ex[i]; if(e.m===m) return; e.m=m; if(m==='hold'&&e.val<5) e.val=30; renderBody(); }
+  function showTip(i){ openTips.add(cur+':'+i); renderBody(); }
+  function removeEx(i){ R().ex.splice(i,1); renderAll(); }
+
+  function openPicker(){ document.getElementById('picker-dest').textContent='· '+R().name; document.getElementById('picker-search').value=''; renderPicker(''); document.getElementById('picker').hidden=false; }
+  function closePicker(){ document.getElementById('picker').hidden=true; }
+  function renderPicker(q){ q=(q||'').toLowerCase().trim(); document.getElementById('picker-grid').innerHTML = LIB.filter(x=>x.n.toLowerCase().includes(q)).map(x=>`
+      <div class="excard" onclick="addEx('${x.n}')"><div class="excard__thumb" style="background:${GRAD[x.t]}"><span class="fig">${FIG}</span><div class="excard__play">${PLAY}</div><span class="excard__dur">${x.d}</span></div>
+      <div class="excard__body"><div class="excard__name">${x.n}</div><div class="excard__tags"><span class="chip">${x.r}</span><span class="chip">${x.t}</span></div></div></div>`).join(''); }
+  function addEx(name){ const x=byName(name)||{m:'reps'}; R().ex.push({n:name, sets:3, m:x.m, val:x.m==='hold'?30:10, rest:30, tip:''}); renderAll(); toast(`Added “${name}” to ${R().name}`); }
+
+  function assign(){
+    const payload = {
+      name: document.querySelector('.build-input').value,
+      routines: prog.routines.map(rt => ({
+        name: rt.name, loc: rt.loc, days: rt.days.slice(),
+        ex: rt.ex.map(e=>({n:e.n,sets:e.sets,val:e.val,m:e.m,tip:e.tip})),
+      })),
+    };
+    if (window.muveBus) muveBus.publish({ type:'assign', program: payload });
+    toast('Program assigned ✓ — Gijs sees it on Today');
+  }
+
+  // load a template into the builder: builder.html?tpl=<id>
+  (function loadTemplate(){
+    const id = (location.search.match(/tpl=([\w-]+)/) || [])[1];
+    if (!id || !window.TEMPLATES) return;
+    const t = window.TEMPLATES.find(x => x.id === id);
+    if (!t) return;
+    prog.routines = t.routines.map(r => ({ name:r.name, loc:r.loc, days:r.days.slice(),
+      ex: r.ex.map(e => ({ n:e.n, sets:e.sets, val:e.val, m:e.m, rest:e.rest, tip:e.tip || '' })) }));
+    cur = 0;
+    document.querySelector('.build-input').value = t.name;
+    document.querySelector('.topbar__title').textContent = 'New program · from template';
+  })();
+
+  renderAll();
+  let tt; function toast(m){ const e=document.getElementById('toast'); e.textContent=m; e.style.opacity=1; e.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>{e.style.opacity=0;e.style.transform='translate(-50%,20px)';},1900); }
+</script>
+</body>
+</html>
